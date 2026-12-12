@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Ekco"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The busiest processes, as btop's table shows them",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.kaia.procs",
+        "License": "MIT",
+        "Name": "KAIA // PROCESSES",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

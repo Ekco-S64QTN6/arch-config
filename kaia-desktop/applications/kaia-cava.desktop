@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Kaia cava overlay
+Comment=cava's bars along the bottom of the main monitor
+Exec=systemctl --user restart kaia-cava.service
+Icon=audio-x-generic
+Terminal=false
+NoDisplay=true

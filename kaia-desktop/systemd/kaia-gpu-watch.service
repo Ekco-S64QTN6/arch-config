@@ -1,0 +1,14 @@
+[Unit]
+Description=Kaia: redraw the desktop after the GPU runs out of video memory
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/kaia-gpu-watch
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target

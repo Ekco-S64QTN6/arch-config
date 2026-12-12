@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""kaia-play: what opening a song or a video does on the KAIA desktop.
+
+Music plays in the background: an mpv with no window, shown and controlled by
+the NOW PLAYING widget (MPRIS, through mpv-mpris) and the media keys. Music is
+any audio file, and anything at all in the Music folder (a music video there
+plays as sound). Opening more music while it plays replaces what is playing;
+several files at once become its playlist. It quits at the end, or with NOW
+PLAYING's stop button.
+
+Anything else (a video outside Music, a stream) opens in mpv's window: one
+window for everything, as mpv-single did, so opening another replaces what it
+shows. Starting one of the two pauses the other.
+
+    kaia-play [--mpv-option ...] [FILE|URL ...]
+
+Options before the files go to a newly started mpv (to test quietly:
+--ao=null). With no files, mpv's window opens empty, for dropping files on.
+applications/mpv.desktop runs it for every type mpv opens.
+"""
+import json
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+from urllib.parse import unquote, urlparse
+
+AUDIO = {".mp3", ".flac", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".wav", ".wma",
+         ".aif", ".aiff", ".ape", ".wv", ".mka"}
+
+RUN = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}")
+MUSIC_SOCK = RUN / "kaia-play.sock"         # the background player
+WINDOW_SOCK = Path("/tmp/mpvsocket")         # mpv's window (mpv.conf's input-ipc-server)
+
+
+def music_dir() -> Path:
+    home = Path.home()
+    try:
+        d = subprocess.run(["xdg-user-dir", "MUSIC"], capture_output=True, text=True,
+                           timeout=2).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        d = ""
+    # xdg-user-dir answers $HOME when no Music folder is set: that is not one.
+    return Path(d) if d and Path(d) != home else home / "Music"
+
+
+def local(arg: str) -> str:
+    """A file:// URL as a path; anything else as it is."""
+    return unquote(urlparse(arg).path) if arg.startswith("file://") else arg
+
+
+def is_music(arg: str, music: Path) -> bool:
+    if "://" in arg:                             # a stream
+        return False
+    p = Path(arg)
+    if p.suffix.lower() in AUDIO:
+        return True
+    return any(q.is_relative_to(d)
+               for d in {music, music.resolve()}
+               for q in {p.absolute(), p.resolve()})
+
+
+def ask(sock: Path, *commands) -> bool:
+    """Run commands in the mpv listening on sock; False when none is."""
+    try:
+        s = socket.socket(socket.AF_UNIX)
+        s.settimeout(2)
+        s.connect(str(sock))
+    except OSError:
+        return False
+    with s:
+        waiting = set()
+        for i, c in enumerate(commands, 1):
+            s.sendall((json.dumps({"command": list(c), "request_id": i}) + "\n").encode())
+            waiting.add(i)
+        buf = b""
+        try:
+            while waiting:                       # each command's reply (events are skipped)
+                chunk = s.recv(65536)
+                if not chunk:
+                    break
+                buf += chunk
+                *lines, buf = buf.split(b"\n")
+                for line in lines:
+                    try:
+                        waiting.discard(json.loads(line).get("request_id"))
+                    except ValueError:
+                        pass
+        except OSError:
+            pass
+    return True
+
+
+def play(sock: Path, files: list) -> bool:
+    """Replace what the mpv on sock plays with files, and play; False when none is."""
+    loads = [("loadfile", files[0], "replace")] + [("loadfile", f, "append") for f in files[1:]]
+    return ask(sock, *loads, ("set_property", "pause", False))
+
+
+def main(argv: list) -> int:
+    i = 0
+    while i < len(argv) and argv[i].startswith("--") and argv[i] != "--":
+        i += 1
+    opts, files = argv[:i], argv[i:]
+    if files[:1] == ["--"]:
+        files = files[1:]
+    files = [local(a) for a in files]
+
+    if not files:
+        os.execvp("mpv", ["mpv", "--player-operation-mode=pseudo-gui",
+                          f"--input-ipc-server={WINDOW_SOCK}", *opts])
+
+    music = music_dir()
+    if all(is_music(f, music) for f in files):
+        ask(WINDOW_SOCK, ("set_property", "pause", True))
+        if play(MUSIC_SOCK, files):
+            return 0
+        os.execvp("mpv", ["mpv", "--no-video", "--force-window=no", "--idle=no", "--terminal=no",
+                          f"--input-ipc-server={MUSIC_SOCK}", *opts, "--", *files])
+
+    ask(MUSIC_SOCK, ("set_property", "pause", True))
+    if play(WINDOW_SOCK, files):
+        return 0
+    os.execvp("mpv", ["mpv", f"--input-ipc-server={WINDOW_SOCK}", *opts, "--", *files])
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

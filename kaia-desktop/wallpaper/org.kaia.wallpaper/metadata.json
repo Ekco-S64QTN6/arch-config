@@ -1,0 +1,13 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Ekco" }],
+        "Description": "An image, with kaia-cava's bars along the foot, behind the KAIA widgets",
+        "Icon": "preferences-desktop-wallpaper",
+        "Id": "org.kaia.wallpaper",
+        "License": "MIT",
+        "Name": "KAIA",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Wallpaper",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

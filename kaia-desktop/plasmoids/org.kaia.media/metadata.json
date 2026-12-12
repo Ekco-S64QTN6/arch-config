@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Ekco"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "What's playing on this machine, with its controls",
+        "Icon": "media-playback-start",
+        "Id": "org.kaia.media",
+        "License": "MIT",
+        "Name": "KAIA // NOW PLAYING",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

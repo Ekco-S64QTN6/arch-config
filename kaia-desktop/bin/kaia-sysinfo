@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""What the KAIA widgets on the right monitor show, as one line of JSON.
+
+    kaia-sysinfo top [N]    the N (14) busiest processes over the last second
+    kaia-sysinfo systems    Kaia's services, failed units, her security controls
+    kaia-sysinfo weather    the weather at her window, from her own cache
+
+Read-only: it runs nothing but systemctl's status queries.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+KAIACORD = Path(os.environ.get("KAIACORD", Path.home() / "github/Kaiacord"))
+TICK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+#: Interpreters: a process running one is named by its script.
+HOSTS = {"python", "python3", "bash", "sh", "node", "perl", "ruby", "java"}
+
+#: (unit, scope, label) in the order shown.
+UNITS = [
+    ("kaiacord", "user", "KAIA"),
+    ("kaia-ops", "user", "OPS"),
+    ("ollama", "system", "OLLAMA"),
+    ("kaia-policy-gate", "system", "POLICY GATE"),
+    ("kaia-cava", "user", "CAVA"),
+    ("kaia-irc", "user", "IRC"),
+]
+
+#: A unit that may run outside its service (started by hand) is up if this answers.
+PROBES = {"kaia-ops": "http://127.0.0.1:47433/api/ping"}
+
+#: Open-Meteo's weather codes (WMO), as she says them.
+WMO = {0: "clear", 1: "mostly clear", 2: "partly cloudy", 3: "overcast", 45: "fog", 48: "freezing fog",
+       51: "light drizzle", 53: "drizzle", 55: "heavy drizzle", 56: "freezing drizzle", 57: "freezing drizzle",
+       61: "light rain", 63: "rain", 65: "heavy rain", 66: "freezing rain", 67: "freezing rain",
+       71: "light snow", 73: "snow", 75: "heavy snow", 77: "snow grains", 80: "showers", 81: "showers",
+       82: "heavy showers", 85: "snow showers", 86: "snow showers", 95: "thunderstorm",
+       96: "thunderstorm, hail", 99: "thunderstorm, hail"}
+
+
+def _ticks() -> dict:
+    out = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            raw = Path("/proc", d, "stat").read_text()
+        except OSError:
+            continue
+        rest = raw[raw.rindex(")") + 2:].split()
+        out[int(d)] = int(rest[11]) + int(rest[12])        # utime + stime
+    return out
+
+
+def _name(pid: int) -> str:
+    try:
+        comm = Path("/proc", str(pid), "comm").read_text().strip()
+        args = Path("/proc", str(pid), "cmdline").read_bytes().split(b"\0")
+    except OSError:
+        return "?"
+    base = os.path.basename(args[0].decode(errors="replace")) if args and args[0] else comm
+    if base.rstrip("0123456789.") in HOSTS:
+        for a in args[1:]:
+            a = a.decode(errors="replace")
+            if a and not a.startswith("-"):
+                return os.path.basename(a)
+    return comm
+
+
+def top(n: int = 14) -> dict:
+    a, t0 = _ticks(), time.monotonic()
+    time.sleep(1.0)
+    b, t1 = _ticks(), time.monotonic()
+    rows = []
+    for pid, now in b.items():
+        cpu = (now - a.get(pid, now)) / TICK / (t1 - t0) * 100
+        try:
+            rss = int(Path("/proc", str(pid), "statm").read_text().split()[1]) * PAGE
+        except OSError:
+            continue
+        if rss:
+            rows.append({"pid": pid, "cpu": round(cpu, 1), "rss": rss})
+    rows.sort(key=lambda r: (r["cpu"], r["rss"]), reverse=True)
+    for r in rows[:n]:
+        r["name"] = _name(r["pid"])
+    return {"cores": os.cpu_count(), "tasks": len(b), "procs": rows[:n], "at": time.time()}
+
+
+def _systemctl(scope: str, *args: str) -> str:
+    cmd = ["systemctl"] + (["--user"] if scope == "user" else []) + list(args)
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def systems() -> dict:
+    units = []
+    for unit, scope, label in UNITS:
+        props = dict(line.split("=", 1) for line in _systemctl(
+            scope, "show", f"{unit}.service", "--timestamp=unix",
+            "-p", "ActiveState,ActiveEnterTimestamp,LoadState").splitlines() if "=" in line)
+        if props.get("LoadState") == "not-found":
+            continue
+        since = props.get("ActiveEnterTimestamp", "").lstrip("@")
+        row = {"unit": unit, "label": label, "scope": scope, "state": props.get("ActiveState", "unknown"),
+               "since": float(since) if since.replace(".", "").isdigit() else None}
+        if row["state"] != "active" and unit in PROBES:
+            try:
+                with urllib.request.urlopen(PROBES[unit], timeout=2) as r:
+                    if r.status == 200:
+                        row.update(state="active", since=None, note="outside its service")
+            except OSError:
+                pass
+        units.append(row)
+    failed = [line.split()[0] for scope in ("system", "user")
+              for line in _systemctl(scope, "--failed", "--no-legend", "--plain").splitlines() if line.strip()]
+    controls = None
+    try:
+        h = json.loads(Path("/var/lib/kaia/control_health.json").read_text())
+        states = {}
+        for c in h.get("controls", {}).values():
+            states[c.get("state", "?")] = states.get(c.get("state", "?"), 0) + 1
+        controls = {"states": states, "written_at": h.get("written_at"),
+                    "failed": [{"name": k, "detail": c.get("detail", "")}
+                               for k, c in h.get("controls", {}).items() if c.get("state") == "failed"]}
+    except (OSError, ValueError):
+        pass
+    return {"units": units, "failed": failed, "controls": controls, "at": time.time()}
+
+
+def weather() -> dict:
+    try:
+        d = json.loads((KAIACORD / "memory/radio/surroundings_weather.json").read_text())
+        w = d["data"]
+        return {"temp_c": w.get("temperature_2m"), "sky": WMO.get(w.get("weather_code"), ""),
+                "wind_kmh": w.get("wind_speed_10m"), "day": bool(w.get("is_day")),
+                "fetched_at": d.get("fetched_at"), "at": time.time()}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"at": time.time()}
+
+
+if __name__ == "__main__":
+    what = sys.argv[1] if len(sys.argv) > 1 else ""
+    fn = {"top": top, "systems": systems, "weather": weather}.get(what)
+    if fn is None:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(2)
+    if what == "top" and len(sys.argv) > 2 and sys.argv[2].isdigit():
+        out = top(max(1, min(60, int(sys.argv[2]))))
+    else:
+        out = fn()
+    print(json.dumps(out, separators=(",", ":")))

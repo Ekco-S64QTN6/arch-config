@@ -39,7 +39,9 @@ fi
 
 # SMART Health
 smart_ok=true; smart_msg=""
-for dev in nvme0n1 sda sdb; do
+# Every physical disk attached now (zram and loop devices are not disks to check).
+mapfile -t DISKS < <(lsblk -dno NAME,TYPE 2>/dev/null | awk '$2 == "disk" && $1 !~ /^zram/ {print $1}')
+for dev in "${DISKS[@]}"; do
   if [ -b "/dev/$dev" ]; then
     h=$(sudo smartctl -H "/dev/$dev" 2>/dev/null | grep -iE "health|self-test" | grep -iE "ok|passed")
     [ -z "$h" ] && smart_ok=false && smart_msg="${smart_msg} /dev/$dev FAILED"
@@ -117,9 +119,12 @@ storage_table=$(df -h 2>/dev/null | grep -vE '^tmpfs|^devtmpfs' | awk 'NR>1 {pri
 lsblk_table=$(lsblk -o NAME,FSTYPE,SIZE,USED,AVAIL,USE%,MOUNTPOINTS,MODEL 2>/dev/null)
 fdisk_table=$(sudo fdisk -l 2>/dev/null | grep -iE "^/dev/")
 
-smart_nvme=$(sudo smartctl -H /dev/nvme0n1 2>/dev/null | grep -iE "test|status|result" || echo "smartctl unsupported")
-smart_sda=$(sudo smartctl -H /dev/sda 2>/dev/null | grep -iE "test|status|result" || echo "smartctl unsupported")
-smart_sdb=$(sudo smartctl -H /dev/sdb 2>/dev/null | grep -iE "test|status|result" || echo "smartctl unsupported")
+smart_lines=""
+for dev in "${DISKS[@]}"; do
+  model=$(lsblk -dno MODEL "/dev/$dev" 2>/dev/null | sed 's/[[:space:]]*$//')
+  h=$(sudo smartctl -H "/dev/$dev" 2>/dev/null | grep -iE "test|status|result" || echo "smartctl unsupported")
+  smart_lines+="- **${dev}${model:+ ($model)}:** "'`'"${h}"'`'$'\n'
+done
 trim_timer_status=$(systemctl status fstrim.timer --no-pager 2>/dev/null)
 
 gpu_apps=""
@@ -255,7 +260,7 @@ cat > "$OUT" << EOF
 | **System Load & Kernel** | $load_status | Load average vs. CPU cores |
 | **Hardware Thermals** | $cpu_status | Temperature threshold monitoring |
 | **Storage & FTL Integrity** | $storage_status | Free space partition check |
-| **Drive SMART Health** | $smart_status | Structural health check of sda/sdb/nvme0n1 |
+| **Drive SMART Health** | $smart_status | Structural health check of every attached disk |
 | **GPU & VRAM Compute** | $gpu_status | NVIDIA hardware & VRAM load state |
 | **Local AI (Ollama)** | $ollama_status | Ollama system service & socket validation |
 | **Database (PostgreSQL)** | $pg_status | Datastore accessibility check |
@@ -288,9 +293,7 @@ $kwin_info
 $storage_table
 
 ### SMART Telemetry Summary
-- **nvme0n1 (OS):** \`$smart_nvme\`
-- **sda (Steam):** \`$smart_sda\`
-- **sdb (Backup):** \`$smart_sdb\`
+$smart_lines
 
 ---
 

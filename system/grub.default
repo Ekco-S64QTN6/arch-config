@@ -60,3 +60,6 @@ GRUB_TIMEOUT_STYLE="menu"
 GRUB_TIMEOUT=3
 GRUB_THEME="/boot/grub/themes/Shodan/theme.txt"
 GRUB_GFXMODE="auto"
+
+# Hide the per-firmware-entry "(EFI BootNext)" items GRUB 2.16 adds.
+GRUB_DISABLE_BOOTNEXT=true

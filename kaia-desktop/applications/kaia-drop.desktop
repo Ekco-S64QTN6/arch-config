@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Kaia Drop-down Terminal
+Comment=Show or hide the drop-down kitty terminal
+Exec=sh -c '"$HOME"/.local/bin/kaia-drop'
+Icon=utilities-terminal
+Terminal=false
+NoDisplay=true
+X-KDE-Shortcuts=Meta+Return

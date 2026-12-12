@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# KAIA // IRC: irssi in a borderless kitty set into the desktop of the
+# rightmost monitor, inside the KAIA // IRC frame widget that layout.js puts
+# there. It sits under every window and over the wallpaper and widgets; click
+# it to type. kaia-irc.service runs it at login.
+#
+# The frame is at (16, 16), 1312 px wide, its foot 24 px above the monitor's
+# bottom (level with PROCESSES); the terminal fills the frame's body (16 px in
+# from each side, 48 below its top edge, 14 above its bottom). Keep these in
+# step with layout.js.
+set -euo pipefail
+
+FRAME_X=16 FRAME_Y=16 FRAME_W=1312 FRAME_M=24
+IN_L=16 IN_R=16 IN_T=48 IN_B=14
+
+# The rightmost output, or the one named in KAIA_IRC_OUTPUT.
+read -r out W H < <(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk -v want="${KAIA_IRC_OUTPUT:-}" '
+    /^Output:/ { name = $3 }
+    /Geometry:/ { split($2, xy, ","); split($3, wh, "x"); x[name] = xy[1]; w[name] = wh[1]; h[name] = wh[2] }
+    END {
+        best = ""
+        for (n in x) if (best == "" || x[n] > x[best]) best = n
+        if (want != "" && (want in x)) best = want
+        print best, w[best], h[best]
+    }')
+
+left=$((FRAME_X + IN_L))
+top=$((FRAME_Y + IN_T))
+right=$((W - FRAME_X - FRAME_W + IN_R))
+bottom=$((FRAME_M + IN_B))
+
+exec kitty +kitten panel \
+    --edge=center --layer=bottom --output-name="$out" \
+    --margin-left="$left" --margin-top="$top" --margin-right="$right" --margin-bottom="$bottom" \
+    --focus-policy=on-demand --app-id=kaia-irc \
+    -c "$HOME/.config/kitty/kitty.conf" -c "$HOME/.config/kitty/kaia.conf" \
+    -o background_opacity=0.15 -o font_size=10 -o window_padding_width=2 \
+    -o scrollback_lines=0 -o confirm_os_window_close=0 \
+    irssi

@@ -2,6 +2,7 @@
 chirp-next
 chkrootkit
 dwarffortress-linuxdwarfpack-appimage
+dxvk-bin
 gnome-icon-theme
 gtk2
 k5prog-git

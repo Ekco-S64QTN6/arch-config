@@ -1,0 +1,14 @@
+[Unit]
+Description=KAIA // OPS: Kaia's read-only dashboard on 127.0.0.1:47433, which the desktop widgets read
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/github/Kaiacord
+ExecStart=%h/github/Kaiacord/venv/bin/python3 tools/maintenance/kaia_admin.py --no-window --port 47433
+Restart=on-failure
+RestartSec=5
+Nice=10
+
+[Install]
+WantedBy=default.target

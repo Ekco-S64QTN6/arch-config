@@ -1,0 +1,11 @@
+#!/bin/sh
+# Wait up to 15 s for udev to make the NVIDIA render node usable, then let KWin
+# start either way. See ~/.config/systemd/user/plasma-kwin_wayland.service.d/.
+node=/dev/dri/by-path/pci-0000:01:00.0-render
+n=0
+while [ "$n" -lt 150 ] && ! [ -w "$node" ]; do
+    sleep 0.1
+    n=$((n + 1))
+done
+[ -w "$node" ] || echo "kwin-wait-for-nvidia: $node still not usable after 15 s" >&2
+exit 0

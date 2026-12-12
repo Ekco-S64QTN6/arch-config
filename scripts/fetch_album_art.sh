@@ -32,7 +32,7 @@ for file in "${mp3_files[@]}"; do
     echo "[+] Fetching art for: '$track_name'"
 
     # Clean temporary folder for current track
-    rm -f "$TMP_DIR"/*
+    rm -f "${TMP_DIR:?}"/*
 
     # Download top search result thumbnail as PNG
     if ! yt-dlp "ytsearch1:${track_name}" \

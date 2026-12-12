@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# KAIA // OPS in its own window: Kaiacord's app window (a WebKit view titled
+# "KAIA // OPS"), not a browser tab. CORE's ⌁ OPS button runs it.
+#
+# A window already open comes to the front instead of a second one opening.
+# If the OPS service is down, it is started first.
+set -uo pipefail
+KAIACORD="${KAIACORD:-$HOME/github/Kaiacord}"
+URL=http://127.0.0.1:47433
+CLASS=KaiaOps
+
+# Its window process: app_window.py ... --class KaiaOps (nothing else says both).
+if pgrep -u "$UID" -f -- "app_window\.py .*--class $CLASS( |\$)" >/dev/null; then
+    script="$(mktemp --suffix=.js)"
+    trap 'rm -f "$script"' EXIT
+    cat > "$script" <<JS
+var ws = workspace.windowList();
+for (var i = 0; i < ws.length; i++) {
+    var w = ws[i];
+    if (w.resourceClass.toLowerCase() == "${CLASS,,}" || w.caption.indexOf("KAIA // OPS") == 0) {
+        w.minimized = false;
+        workspace.activeWindow = w;
+        break;
+    }
+}
+JS
+    name="kaia-ops-raise"
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1 || true
+    id="$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$script" "$name")"
+    qdbus6 org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null
+    exit 0
+fi
+
+if ! curl -s -m 2 "$URL/api/ping" | grep -q kaia-ops; then
+    systemctl --user start kaia-ops.service
+    for _ in $(seq 40); do
+        curl -s -m 1 "$URL/api/ping" | grep -q kaia-ops && break
+        sleep 0.5
+    done
+fi
+
+# kaia_admin.py finds OPS serving, opens its window onto it and returns. Its
+# own scope, so the window outlives a restart of what ran this (plasmashell).
+exec systemd-run --user --scope --quiet --collect -- \
+    "$KAIACORD/venv/bin/python3" "$KAIACORD/tools/maintenance/kaia_admin.py"

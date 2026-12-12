@@ -1,0 +1,15 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Ekco" }],
+        "Description": "kaia-cava's overlay over a window that fills its monitor (a game); otherwise hidden, and the KAIA wallpaper draws the bars behind the widgets",
+        "EnabledByDefault": false,
+        "Icon": "audio-volume-high",
+        "Id": "kaia-cava-mode",
+        "License": "MIT",
+        "Name": "KAIA cava mode",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "KWin/Script",
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

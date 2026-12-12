@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Ekco"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Kaia's services, failed units and security controls",
+        "Icon": "preferences-system",
+        "Id": "org.kaia.systems",
+        "License": "MIT",
+        "Name": "KAIA // SYSTEMS",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

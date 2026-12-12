@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# The drop-down terminal, on Meta+Return: a kitty window (app id kaia-drop)
+# that the KWin rule kaia-drop puts between the left monitor's widget columns,
+# level with their tops, with no titlebar. An ordinary window, so other
+# windows (a game) can cover it.
+#
+# The first press starts it. After that a press hides it when it has focus
+# and brings it to the front when it hasn't. Hidden is minimised, so whatever
+# was in it is still there; `exit` in it ends it, and the next press starts
+# a fresh one.
+set -euo pipefail
+
+CLASS=kaia-drop
+
+if ! pgrep -u "$UID" -f -- "kitty --class $CLASS( |\$)" >/dev/null; then
+    exec kitty --class "$CLASS" \
+        -c "$HOME/.config/kitty/kitty.conf" -c "$HOME/.config/kitty/kaia.conf" \
+        -o window_padding_width=10 -o background_opacity=0.86
+fi
+
+# Running: let KWin show or hide it.
+script="$(mktemp --suffix=.js)"
+trap 'rm -f "$script"' EXIT
+cat > "$script" <<JS
+var ws = workspace.windowList(), w = null;
+for (var i = 0; i < ws.length; i++) if (ws[i].resourceClass == "$CLASS") w = ws[i];
+if (w) {
+    if (workspace.activeWindow === w && !w.minimized) w.minimized = true;
+    else { w.minimized = false; workspace.activeWindow = w; }
+}
+JS
+name="kaia-drop-toggle"
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null 2>&1 || true
+id="$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$script" "$name")"
+qdbus6 org.kde.KWin "/Scripting/Script$id" org.kde.kwin.Script.run >/dev/null
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript "$name" >/dev/null

@@ -116,8 +116,8 @@ hardware. Read them, then apply what applies.
 | `reflector/reflector.conf` → `/etc/xdg/reflector/` | US https mirrors, 10 fastest by measured rate | Change `--country` if not in the US |
 | `systemd/journald.conf.d/00-size-cap.conf` | Caps the journal at 500M | Yes |
 | `systemd/resolved.conf.d/10-no-llmnr.conf` | Disables LLMNR, keeps mDNS | Yes |
-| `mkinitcpio.conf`, `grub.default` | Boot configuration | **No** — read carefully, regenerate rather than copy |
-| `mkinitcpio.conf.d/90-no-kms.conf` → `/etc/mkinitcpio.conf.d/` | Drops the `kms` hook: nouveau is blacklisted and both monitors are on the proprietary nvidia driver, so it only packed ~140 MB of unused nouveau/amdgpu firmware (initramfs 153 MB → 13 MB) | Only with the proprietary NVIDIA driver driving the displays; then `sudo mkinitcpio -P` |
+| `mkinitcpio.conf`, `grub.default` | Boot configuration. The NVIDIA modules load from the initramfs (`MODULES=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)`), so the card is up before KWin starts; with the `kms` hook each image is ~240 MB | **No** — read carefully, regenerate rather than copy |
+| `systemd/nftables.service.d/override.conf` | `RemainAfterExit=yes`, so the firewall unit shows active after loading its rules | Yes, with nftables |
 
 Applying the safe ones:
 

@@ -790,6 +790,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--no-cache", action="store_true")
+    parser.add_argument("--new-only", action="store_true",
+                        help="analyse only files the catalog does not hold yet; keep its rows for the rest")
     parser.add_argument("--verbose", action="store_true")
     return parser
 
@@ -864,8 +866,17 @@ def main() -> int:
 
     print(f"[*] Processing {len(mp3_files)} MP3 files with Essentia + AcoustID/Last.fm...\n")
 
+    held: dict[str, dict] = {}
+    if args.new_only:
+        held = {row["filepath"]: row for row in load_json(catalog_path, [])
+                if isinstance(row, dict) and row.get("filepath") and row.get("bpm") and row.get("key")}
+        print(f"[*] {sum(str(p) in held for p in mp3_files)} already in the catalog; keeping those rows.\n")
+
     results: list[TrackResult] = []
     for index, file_path in enumerate(mp3_files, start=1):
+        if str(file_path) in held:
+            results.append(TrackResult(**held[str(file_path)]))
+            continue
         result = process_track(
             file_path,
             session,

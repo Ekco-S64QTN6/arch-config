@@ -1,0 +1,22 @@
+[Unit]
+Description=Kaia (Kaiacord), headless: watch her on the KAIA desktop widgets
+After=graphical-session.target pipewire.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/github/Kaiacord
+# The same process she always ran as, without the curses dashboard: the
+# widgets and KAIA // OPS show what it showed.
+Environment=KAIA_DASHBOARD=simple
+Environment=PYTHONUNBUFFERED=1
+Environment=VIRTUAL_ENV=%h/github/Kaiacord/venv
+Environment=LD_LIBRARY_PATH=/opt/cuda/lib64
+ExecStart=/bin/bash -c 'export PATH="$${VIRTUAL_ENV}/bin:$${PATH}"; exec "$${VIRTUAL_ENV}/bin/python3" Kaiacord.py'
+# SIGTERM to her process only; she stops her own children and saves state.
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=90
+Restart=no
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=Kaia cava overlay along the bottom of the main monitor
+PartOf=graphical-session.target
+After=graphical-session.target pipewire.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/kaia-desktop/venv/bin/python %h/.local/share/kaia-desktop/kaia-cava.py
+Restart=on-failure
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target

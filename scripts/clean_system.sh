@@ -95,8 +95,11 @@ if command -v paru &> /dev/null; then
     # Remove leftover temporary download directories created during interrupted downloads
     rm -rf /var/cache/pacman/pkg/download-* 2>/dev/null
 
-    echo "Running 'paru -Sc'..."
-    sudo -u "${SUDO_USER:-ekco}" -H paru -Sc --noconfirm
+    # --aur: paru's own clone cache only. A bare 'paru -Sc' also runs
+    # 'pacman -Sc', which keeps only the installed version of each package and
+    # so deletes the previous versions 'paccache -rk2' just kept for rollback.
+    echo "Running 'paru -Sc --aur'..."
+    sudo -u "${SUDO_USER:-ekco}" -H paru -Sc --aur --noconfirm
     echo ""
 else
     echo "Paru (AUR helper) not found. Skipping AUR cache cleanup."

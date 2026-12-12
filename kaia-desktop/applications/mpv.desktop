@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=mpv Media Player
+Comment=Music plays in the background (NOW PLAYING shows it); videos open in mpv's window
+Exec=sh -c '"$HOME"/.local/bin/kaia-play "$@"' kaia-play %U
+Icon=mpv
+Terminal=false
+NoDisplay=false
+# Music opens no window: launch feedback would bounce until it timed out.
+StartupNotify=false
+MimeType=audio/mpeg;audio/x-mp3;audio/ogg;audio/flac;audio/aac;audio/mp4;audio/x-m4a;audio/vnd.wave;video/mp4;video/x-matroska;video/webm;

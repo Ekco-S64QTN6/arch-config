@@ -49,7 +49,7 @@ echo -e "${YELLOW}[2/5]${NC} Looking for Kaia's lockdown ruleset..."
 locked=0
 if nft list table inet kaia_lockdown >/dev/null 2>&1; then
     locked=1; echo "      found 'inet kaia_lockdown'"
-elif nft list chain inet filter output 2>/dev/null | grep -q 'policy drop'; then
+elif grep -q 'policy drop' <<<"$(nft list chain inet filter output 2>/dev/null)"; then
     locked=1; echo "      found a legacy lockdown in 'inet filter' (output policy drop)"
 else
     echo "      no lockdown ruleset present -- leaving the firewall alone"
@@ -67,7 +67,7 @@ if [ "$locked" -eq 1 ]; then
        && systemctl restart nftables.service 2>/dev/null; then
         restored="nftables.service"
     fi
-    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -qi '^Status: active' \
+    if command -v ufw >/dev/null 2>&1 && grep -qi '^Status: active' <<<"$(ufw status 2>/dev/null)" \
        && ufw reload >/dev/null 2>&1; then
         restored="${restored:+$restored + }ufw reload"
     fi
@@ -92,7 +92,7 @@ echo -e "${YELLOW}[4/5]${NC} Restarting NetworkManager..."
 systemctl restart NetworkManager 2>/dev/null && echo "      restarted" || echo "      not present / failed"
 printf "      waiting for a connection"
 for _ in $(seq 1 20); do
-    nmcli -t -f STATE general 2>/dev/null | grep -q '^connected' && break
+    grep -q '^connected' <<<"$(nmcli -t -f STATE general 2>/dev/null)" && break
     printf "."; sleep 1
 done
 echo

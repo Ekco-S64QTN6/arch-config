@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Ekco"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The time, the week and the weather at Kaia's window",
+        "Icon": "preferences-system-time",
+        "Id": "org.kaia.clock",
+        "License": "MIT",
+        "Name": "KAIA // TIME",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -48,40 +48,10 @@ check_mount() {
 show_welcome_message
 
 # ============================================================
-# PART A — HOME DIRS → STEAM (sda1)   *** DISABLED ***
-# Syncs Documents, Music, Pictures, Videos to Steam drive
-# ------------------------------------------------------------
-# Disabled 2026-09-07. The target drive is failing (SMART reported <24h of life
-# remaining) and is pending physical removal, so this was writing the only second
-# copy of ~64 GB of personal data onto a dying disk.
-#
-# sdb2 (Part B) is currently the only backup target in this machine.
-#
-# TO RE-ENABLE once a replacement drive is installed:
-#   1. Uncomment the STEAM= line in the MOUNT POINTS block at the top
-#      and point it at the new drive's mount point.
-#   2. Uncomment this whole block.
+# Home folders (Documents, Music, Pictures, Videos, ~/github …) are part of the
+# system sync below; there is no separate home copy. A second drive for one was
+# dropped when the Steam disk failed (September 2026).
 # ============================================================
-echo -e "\n${YELLOW}═══════════════════════════════════════${NC}"
-echo -e "${YELLOW}  PART A: SKIPPED (no backup drive)${NC}"
-echo -e "${YELLOW}═══════════════════════════════════════${NC}\n"
-echo -e "${YELLOW}Home dirs are not being backed up. Re-enable Part A after${NC}"
-echo -e "${YELLOW}installing a replacement for the failed Steam drive.${NC}\n"
-
-# echo -e "\n${CYAN}═══════════════════════════════════════${NC}"
-# echo -e "${CYAN}  PART A: Home → Steam Backup${NC}"
-# echo -e "${CYAN}═══════════════════════════════════════${NC}\n"
-#
-# if check_mount "$STEAM" "Steam drive"; then
-#   for DIR in Documents Music Pictures Videos; do
-#     echo -e "${YELLOW}Syncing ${DIR}...${NC}"
-#     rsync -av --progress --delete-after --ignore-errors \
-#       "$HOME_DIR/$DIR/" "$STEAM/$DIR/"
-#     echo -e "${GREEN}✓ ${DIR} done${NC}\n"
-#   done
-# else
-#   echo -e "${RED}Steam drive not available. Skipping Part A.${NC}"
-# fi
 
 # ============================================================
 # PART B — OS BACKUP → sdb2 (old Arch fallback drive)
@@ -102,13 +72,21 @@ if check_mount "$SDB2" "sdb2 fallback drive"; then
     --exclude=/mnt \
     --exclude=/lost+found \
     --exclude=/var/cache/pacman/pkg \
-    --exclude=/home/ekco/.cache \
-    --exclude=/home/ekco/Games \
-    --exclude=/home/ekco/github \
-    --exclude=/home/ekco/Offline \
-    --exclude=/home/ekco/venv \
+    --exclude="$HOME/.cache" \
+    --exclude="$HOME/Games" \
+    --exclude="$HOME/Offline" \
+    --exclude="$HOME/venv" \
+    --exclude='/home/*/github/*/venv' \
+    --exclude='/home/*/github/*/.venv' \
+    --exclude='node_modules' \
+    --exclude='__pycache__' \
+    --exclude="$HOME/github/Kaiacord/finetune/checkpoints" \
+    --exclude="$HOME/github/Kaiacord/finetune/llama.cpp" \
+    --exclude="$HOME/github/Kaiacord/finetune/output/kaia_merged*" \
     / "$SDB2/"
   rsync_rc=$?
+  # ~/github is synced: Kaia's memory/ and knowledge_base/ are live data that
+  # git does not hold. Only what rebuilds (venvs, caches, training scratch) is left out.
 
   if [ "$rsync_rc" -eq 0 ] || [ "$rsync_rc" -eq 24 ]; then
     # 24 = "some source files vanished during transfer", normal on a live system.
@@ -123,8 +101,16 @@ if check_mount "$SDB2" "sdb2 fallback drive"; then
   fi
 else
   echo -e "${RED}sdb2 not available. Skipping Part B.${NC}"
+  rsync_rc=1
 fi
 
-echo -e "${GREEN}═══════════════════════════════════════${NC}"
-echo -e "${GREEN}  All backups complete!${NC}"
-echo -e "${GREEN}═══════════════════════════════════════${NC}\n"
+if [ "$rsync_rc" -eq 0 ] || [ "$rsync_rc" -eq 24 ]; then
+  echo -e "${GREEN}═══════════════════════════════════════${NC}"
+  echo -e "${GREEN}  Backup complete.${NC}"
+  echo -e "${GREEN}═══════════════════════════════════════${NC}\n"
+else
+  echo -e "${RED}═══════════════════════════════════════${NC}"
+  echo -e "${RED}  No backup was made.${NC}"
+  echo -e "${RED}═══════════════════════════════════════${NC}\n"
+  exit 1
+fi

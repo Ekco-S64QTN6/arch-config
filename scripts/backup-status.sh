@@ -91,8 +91,8 @@ say ""
 if [ -e "/dev/disk/by-label/${BACKUP_LABEL// /\\x20}" ]; then
   dev=$(readlink -f "/dev/disk/by-label/${BACKUP_LABEL// /\\x20}")
   say "  backup drive present: $dev"
-  # Ask where the device is mounted rather than assuming a path: it is in fstab
-  # at /mnt/backup_linux now, not udisks' /run/media/$USER/<label>.
+  # Ask where the device is mounted rather than assuming a path (fstab or
+  # udisks' /run/media/$USER/<label>).
   MOUNT=$(findmnt -no TARGET "$dev" 2>/dev/null | head -1)
   if [ -n "$MOUNT" ]; then
     used=$(df -h "$MOUNT" 2>/dev/null | tail -1 | awk '{print $3" of "$2" ("$5")"}')
@@ -114,12 +114,13 @@ say ""
 say "${CYAN}═══════════════════════════════════════${NC}"
 say "${CYAN}  Caveats${NC}"
 say "${CYAN}═══════════════════════════════════════${NC}\n"
-say "  ${YELLOW}Part A is DISABLED${NC} — its target was the failing Steam drive."
-say "  Documents/Music/Pictures/Videos are still covered by Part B's full-system"
-say "  sync, which only excludes .cache, Games, github, venv and the pacman cache."
+say "  Home folders, ~/github included (Kaia's memory/ and knowledge_base/ are"
+say "  live data git does not hold), are covered by the full-system sync. It leaves"
+say "  out only what rebuilds: caches, venvs, Games, Offline, training scratch and"
+say "  the pacman cache."
 say ""
-say "  ${YELLOW}sdb2 is the ONLY backup target in this machine${NC}, it is the same"
-say "  model and vintage as the drive that is failing, and it reported 2 pending"
-say "  sectors on 2026-09-08. Run ~/drive-health.sh to re-check."
+say "  A new backup drive needs the label '${BACKUP_LABEL}' and a mount at"
+say "  /mnt/backup_linux: backup_home.sh and kaia-health-check both look there."
+say "  Run ~/drive-health.sh on it once it is in."
 
 exit $rc

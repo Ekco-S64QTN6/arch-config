@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Ekco"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "The frame the irssi terminal sits in",
+        "Icon": "irc-channel-active",
+        "Id": "org.kaia.irc",
+        "License": "MIT",
+        "Name": "KAIA // IRC",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

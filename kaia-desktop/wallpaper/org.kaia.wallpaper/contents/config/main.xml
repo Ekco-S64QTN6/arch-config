@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- The picture, as a file:// URL (as org.kde.image keeps it). -->
+    <entry name="Image" type="String">
+      <default></default>
+    </entry>
+    <!-- Draw kaia-cava's bars (its feed on 127.0.0.1:BarsPort) along the foot. -->
+    <entry name="Bars" type="Bool">
+      <default>false</default>
+    </entry>
+    <!-- px from the screen's bottom to the bars' base: 56 is the widgets' foot. -->
+    <entry name="BarsFoot" type="Int">
+      <default>56</default>
+    </entry>
+    <entry name="BarsPort" type="Int">
+      <default>47434</default>
+    </entry>
+  </group>
+</kcfg>

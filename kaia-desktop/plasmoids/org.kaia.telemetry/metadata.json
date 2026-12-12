@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Ekco" }],
+        "Category": "System Information",
+        "Description": "CPU, memory, GPU, disk and network telemetry in Kaia's style",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.kaia.telemetry",
+        "License": "MIT",
+        "Name": "KAIA // TELEMETRY",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

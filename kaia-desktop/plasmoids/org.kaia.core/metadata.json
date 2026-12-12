@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Ekco" }],
+        "Category": "System Information",
+        "Description": "Kaia's status, mood, latest thought and controls, from KAIA // OPS",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.kaia.core",
+        "License": "MIT",
+        "Name": "KAIA // CORE",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

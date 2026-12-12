@@ -16,6 +16,7 @@ bluez-utils
 bpf
 bpytop
 btop
+cava
 chromaprint
 chromium
 cmake
@@ -36,7 +37,6 @@ fzf
 gamemode
 git
 github-cli
-goverlay
 gparted
 gqrx
 grub
@@ -81,6 +81,7 @@ linux-lts-headers
 liquidctl
 lolcat
 mpv
+mpv-mpris
 mtr
 nano
 net-tools
@@ -148,6 +149,7 @@ uv
 vim
 wget
 wine
+winetricks
 wireless-regdb
 wireless_tools
 wireplumber

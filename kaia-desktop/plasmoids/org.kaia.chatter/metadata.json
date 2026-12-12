@@ -1,0 +1,14 @@
+{
+    "KPlugin": {
+        "Authors": [{ "Name": "Ekco" }],
+        "Category": "System Information",
+        "Description": "Kaia's live log, from KAIA // OPS",
+        "Icon": "utilities-system-monitor",
+        "Id": "org.kaia.chatter",
+        "License": "MIT",
+        "Name": "KAIA // CHATTER",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

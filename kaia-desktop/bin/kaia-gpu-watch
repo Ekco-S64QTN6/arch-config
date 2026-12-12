@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# kaia-gpu-watch: redraw the desktop after the GPU runs out of video memory.
+#
+# With Kaia's model loaded (about 10 of the card's 12 GB) and a stream or a
+# game on top, video memory can run out. The kernel then logs "Failed to
+# allocate NVKMS memory", and a Plasma desktop window that wanted a new buffer
+# just then stops drawing for good: the codec, TELEMETRY and every widget on
+# that monitor freeze. This waits for the errors to stop and for some memory
+# to come back, then restarts plasmashell (windows and apps stay open) and
+# says so. Run by kaia-gpu-watch.service.
+set -u
+QUIET_S=${KAIA_GPU_QUIET_S:-20}      # no new error for this long: the squeeze is over
+ROOM_MIB=${KAIA_GPU_ROOM_MIB:-400}   # free video memory the desktop needs to come back
+WAIT_S=600                           # how long to wait for that room before trying anyway
+GAP_S=300                            # at most one redraw this often
+
+free_mib() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9; }
+
+last=0
+while read -r _; do
+    while read -r -t "$QUIET_S" _; do :; done          # the rest of this squeeze
+    f=
+    for (( waited = 0; waited < WAIT_S; waited += 10 )); do
+        f=$(free_mib)
+        (( ${f:-0} >= ROOM_MIB )) && break
+        sleep 10
+    done
+    while read -r -t 0.1 _; do :; done                 # what came in meanwhile
+    now=$(date +%s)
+    if (( now - last < GAP_S )); then
+        echo "the GPU ran out of video memory again within ${GAP_S}s: left alone"
+        continue
+    fi
+    last=$now
+    echo "the GPU ran out of video memory: redrawing the desktop (${f:-?} MiB free)"
+    systemctl --user restart plasma-plasmashell
+    sleep 8                                             # notifications are plasmashell's
+    notify-send -a KAIA -i video-display "Desktop redrawn" \
+        "The GPU ran out of video memory, which freezes the widgets, so plasmashell was restarted (${f:-?} MiB free now)."
+done < <(journalctl -k -f -n 0 -o cat -g 'Failed to allocate NVKMS memory')

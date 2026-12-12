@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+
+SOCKET="/tmp/mpvsocket"
+
+if [ -S "$SOCKET" ] && python3 -c "import socket; s = socket.socket(socket.AF_UNIX); s.connect('$SOCKET')" 2>/dev/null; then
+    python3 -c "import socket, sys, json; s = socket.socket(socket.AF_UNIX); s.connect('$SOCKET'); s.sendall((json.dumps({'command': ['loadfile', sys.argv[1], 'replace']}) + '\n').encode())" "$1"
+else
+    exec /usr/bin/mpv --input-ipc-server="$SOCKET" "$@"
+fi
