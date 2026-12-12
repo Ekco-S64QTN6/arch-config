@@ -80,7 +80,8 @@ The backup drive is not in this list: the last one went back under warranty in D
 | `mp4-to-gif.sh` | Video → GIF, auto-scaling to stay under a size limit. |
 | `download_music.sh` | Downloads a YouTube playlist to tagged MP3s with embedded cover art (yt-dlp, archive file so reruns only fetch new tracks). |
 | `fetch_album_art.sh` | Embeds cover art into MP3s that have none, from the top YouTube search result for the filename. |
-| `enhance_metadata.py` | DJ library tagger: AcoustID fingerprint, Last.fm genre, Essentia BPM and Camelot key, written to ID3 and a JSON catalogue. Needs `ACOUSTID_API_KEY` and `LASTFM_API_KEY` in the environment. |
+| `enhance_metadata.py` | DJ library tagger: AcoustID fingerprint, Last.fm genre, Essentia BPM and Camelot key, written to ID3 and a JSON catalogue. Needs `ACOUSTID_API_KEY` and `LASTFM_API_KEY` in the environment. Reads a genre from the folder a song is in (`Rap/`); runs on the user venv's Python (`~/.venvs/user-site`). |
+| `update_playlist.py` (installed as `~/Music/update_playlist.py`) | Keeps `~/Music/playlist.md` and `my_playlist.m3u8` in step with `~/Music/music/`: new files added at the end, deleted ones dropped, your order kept; `--dry-run` shows the changes. |
 | `find-file.sh`, `music.sh`, `bpytop.sh`, `fastfetch-lolcat.sh` | Small conveniences. |
 | `start_dashboard.sh` / `stop_dashboard.sh` | Bring up the KAIA desktop's services (OPS, cava, IRC) and Kaia through `kaia-bot`; the stop script hides the overlay and leaves Kaia running. |
 | `run_kaia.sh` | Starts Kaia through `kaia-bot` (which refuses a second bot on the same token) and follows her log. |

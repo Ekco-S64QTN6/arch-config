@@ -498,8 +498,14 @@ def lookup_lastfm_genre(
     artist: str | None,
     title: str | None,
     filename: str,
+    folder: str = "",
 ) -> tuple[str, str | None]:
     local = genre_from_artist(artist)
+    if local:
+        return local, None
+
+    # A folder the song was sorted into ("Rap/") says more than its file name.
+    local = genre_from_filename(folder) if folder else None
     if local:
         return local, None
 
@@ -726,7 +732,7 @@ def process_track(
             genre = cached_genre
         else:
             resolved_genre, genre_error = lookup_lastfm_genre(
-                session, lastfm_key, artist, title, filename,
+                session, lastfm_key, artist, title, filename, folder=file_path.parent.name,
             )
             genre = resolved_genre
             cache[genre_cache_key] = genre
@@ -906,5 +912,11 @@ def main() -> int:
     return 0 if warning_count == 0 else 2
 
 
+# Essentia, mutagen and requests live in the user venv, not the system Python.
+USER_VENV_PYTHON = Path.home() / ".venvs" / "user-site" / "bin" / "python3"
+
 if __name__ == "__main__":
+    if essentia is None and USER_VENV_PYTHON.is_file() and not os.environ.get("ENHANCE_METADATA_REEXEC"):
+        os.environ["ENHANCE_METADATA_REEXEC"] = "1"
+        os.execv(str(USER_VENV_PYTHON), [str(USER_VENV_PYTHON), *sys.argv])
     raise SystemExit(main())
