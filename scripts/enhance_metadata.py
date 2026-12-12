@@ -5,7 +5,8 @@ Enhance MP3 metadata for a DJ music library.
 Pipeline:
     1. Read existing ID3 metadata as fallback/baseline.
     2. Fingerprint audio via fpcalc + AcoustID API (cached, including no-match).
-    3. Resolve genre via artist rules, filename keywords, and Last.fm API.
+    3. Resolve genre via artist rules, folder and filename keywords, and MusicBrainz tags
+       (free, no key; one request a second, as MusicBrainz asks).
     4. Compute BPM, Camelot Key, and key confidence via Essentia unconditionally.
     5. Write tag updates to MP3 files (ID3v2.3).
     6. Write JSON catalog atomically, retaining both active tags and
@@ -67,10 +68,14 @@ DEFAULT_CACHE_NAME = ".metadata_cache.json"
 # Keys come from the environment (~/.config/kaia/env, sourced by .bashrc).
 # They used to be inline; this script is published in the public arch-config repo.
 ACOUSTID_API_KEY = ""
-LASTFM_API_KEY = ""
 
 ACOUSTID_API_URL = "https://api.acoustid.org/v2/lookup"
-LASTFM_API_URL = "https://ws.audioscrobbler.com/2.0/"
+# Genres come from MusicBrainz's community tags: no key, at most one request a
+# second, and a User-Agent naming the client. (Last.fm keys now need a paid
+# account.)
+MUSICBRAINZ_API_URL = "https://musicbrainz.org/ws/2"
+MUSICBRAINZ_USER_AGENT = "enhance-metadata/2.0"
+MUSICBRAINZ_GAP_S = 1.1
 
 HTTP_TIMEOUT = (4, 10)
 FPCALC_TIMEOUT = 20
@@ -170,6 +175,21 @@ TAG_NORMALIZE = {
     "dubstep": "Dubstep", "synthwave": "Synthwave", "pop": "Pop",
     "electronic": "Electronic", "ambient": "Ambient", "industrial": "Industrial",
     "ebm": "EBM", "darkwave": "Darkwave", "trip-hop": "Trip-Hop", "downtempo": "Downtempo",
+    # MusicBrainz's tags, which are not Last.fm's: the families the set builder
+    # files records under (Kaiacord's setlist.FAMILIES) need their words here.
+    "hip hop": "Hip-Hop", "hip-hop": "Hip-Hop", "rap": "Hip-Hop", "trap": "Hip-Hop",
+    "dirty south": "Hip-Hop", "gangsta": "Hip-Hop", "grime": "Hip-Hop", "drill": "Hip-Hop",
+    "drum & bass": "Drum & Bass", "drum'n'bass": "Drum & Bass", "liquid funk": "Drum & Bass",
+    "neurofunk": "Drum & Bass", "big beat": "Big Beat", "trip hop": "Trip-Hop",
+    "chillout": "Downtempo", "chill-out": "Downtempo", "lo-fi": "Downtempo", "idm": "IDM",
+    "psytrance": "Psytrance", "psychedelic trance": "Psytrance", "hardstyle": "Hardstyle",
+    "uk garage": "UK Garage", "french house": "French House", "french touch": "French House",
+    "electro house": "Electro House", "melodic house": "Melodic House", "electropop": "Electropop",
+    "electro-pop": "Electropop", "retrowave": "Synthwave", "outrun": "Synthwave", "italo": "Italo Disco",
+    "post-rock": "Post-Rock", "shoegaze": "Shoegaze", "grunge": "Grunge", "metal": "Metal",
+    "punk": "Punk Rock", "alternative rock": "Alternative Rock", "alternative": "Alternative Rock",
+    "rock": "Rock", "funk": "Funk", "soul": "Soul / R&B", "r&b": "Soul / R&B", "rnb": "Soul / R&B",
+    "reggae": "Reggae", "dub": "Reggae", "jazz": "Jazz",
 }
 
 IGNORE_TAGS = {
@@ -341,7 +361,7 @@ def genre_from_filename(filename: str) -> str | None:
     return None
 
 
-def normalize_lastfm_tag(tag: str) -> str | None:
+def normalize_tag(tag: str) -> str | None:
     tag_raw = normalize_text(tag)
     if not tag_raw or tag_raw in IGNORE_TAGS:
         return None
@@ -455,51 +475,70 @@ def lookup_acoustid(
     return None, None, "no matching recording found"
 
 
-def lastfm_tags(
+_last_musicbrainz = [0.0]
+
+
+def _lucene(text: str) -> str:
+    """A phrase for MusicBrainz's search, its quotes and backslashes escaped."""
+    return '"' + re.sub(r'(["\\])', r"\\\1", text.strip()) + '"'
+
+
+def musicbrainz_tags(
     session: "requests.Session",
-    api_key: str,
-    method: str,
     artist: str,
     title: str | None = None,
 ) -> tuple[list[str], str | None]:
+    """The tags MusicBrainz's users gave the recording (with `title`) or the
+    artist, most voted first, or ([], why not)."""
     if requests is None:
         return [], "python-requests missing"
-    if not api_key:
-        return [], "LASTFM_API_KEY unconfigured"
-
-    params = {
-        "method": method,
-        "artist": artist,
-        "api_key": api_key,
-        "format": "json",
-    }
-    if title:
-        params["track"] = title
-
+    import time
+    kind = "recording" if title else "artist"
+    query = f"artist:{_lucene(artist)}" + (f" AND recording:{_lucene(title)}" if title else "")
     try:
-        response = session.get(LASTFM_API_URL, params=params, timeout=HTTP_TIMEOUT)
+        for attempt in range(4):
+            wait = MUSICBRAINZ_GAP_S * (2 ** attempt) - (time.monotonic() - _last_musicbrainz[0])
+            if wait > 0:
+                time.sleep(wait)
+            response = session.get(
+                f"{MUSICBRAINZ_API_URL}/{kind}",
+                params={"query": query, "fmt": "json", "limit": 3},
+                headers={"User-Agent": MUSICBRAINZ_USER_AGENT, "Accept": "application/json"},
+                timeout=HTTP_TIMEOUT,
+            )
+            _last_musicbrainz[0] = time.monotonic()
+            # 503 is MusicBrainz asking for a slower pace: wait longer, ask again.
+            if response.status_code != 503:
+                break
         response.raise_for_status()
         data = response.json()
     except requests.RequestException as exc:
-        return [], f"Last.fm request failed: {sanitize_http_error(exc)}"
+        _last_musicbrainz[0] = time.monotonic()
+        return [], f"MusicBrainz request failed: {sanitize_http_error(exc)}"
     except ValueError as exc:
-        return [], f"Last.fm invalid JSON: {exc}"
+        return [], f"MusicBrainz invalid JSON: {exc}"
 
-    if "error" in data:
-        return [], f"Last.fm error {data.get('error')}: {data.get('message', 'unknown')}"
+    rows = data.get(f"{kind}s") or []
+    # The best match only, and only a confident one: a near name is someone else.
+    rows = [r for r in rows if int(r.get("score") or 0) >= 90][:1]
+    tags: list[tuple[int, str]] = []
+    for row in rows:
+        for tag in row.get("tags") or []:
+            tags.append((int(tag.get("count") or 0), str(tag.get("name", ""))))
+    tags.sort(key=lambda t: -t[0])
+    return [name for count, name in tags if count > 0], None
 
-    tags = data.get("toptags", {}).get("tag", []) or []
-    return [str(item.get("name", "")) for item in tags], None
 
-
-def lookup_lastfm_genre(
+def lookup_genre(
     session: "requests.Session",
-    api_key: str,
     artist: str | None,
     title: str | None,
     filename: str,
     folder: str = "",
 ) -> tuple[str, str | None]:
+    """(genre, error): the artist rules, then the folder and the file name, then
+    MusicBrainz's tags for the recording and for the artist; "Electronic" when
+    nothing says (the error then says why, and the answer is not cached)."""
     local = genre_from_artist(artist)
     if local:
         return local, None
@@ -517,21 +556,21 @@ def lookup_lastfm_genre(
         return "Electronic", None
 
     clean_title = re.sub(r"\(.*?\)|\[.*?\]", "", title or "").strip()
-
+    err = None
     if clean_title:
-        tags, err = lastfm_tags(session, api_key, "track.getTopTags", artist, clean_title)
+        tags, err = musicbrainz_tags(session, artist, clean_title)
         for tag in tags:
-            normalized = normalize_lastfm_tag(tag)
+            normalized = normalize_tag(tag)
             if normalized:
-                return normalized, err
+                return normalized, None
 
-    tags, err = lastfm_tags(session, api_key, "artist.getTopTags", artist)
+    tags, artist_err = musicbrainz_tags(session, artist)
     for tag in tags:
-        normalized = normalize_lastfm_tag(tag)
+        normalized = normalize_tag(tag)
         if normalized:
-            return normalized, err
+            return normalized, None
 
-    return "Electronic", err
+    return "Electronic", artist_err or err or "MusicBrainz has no genre tag for it"
 
 
 # ---------------------------------------------------------------------------
@@ -663,7 +702,6 @@ def process_track(
     file_path: Path,
     session: "requests.Session",
     acoustid_key: str,
-    lastfm_key: str,
     *,
     dry_run: bool,
     preserve_existing: bool,
@@ -728,16 +766,18 @@ def process_track(
             f"genre::{normalize_text(artist)}::{normalize_text(title)}::{normalize_text(filename)}"
         )
         cached_genre = cache.get(genre_cache_key)
-        if isinstance(cached_genre, str) and cached_genre:
+        # "Electronic" was cached by runs whose lookups failed: asked again.
+        if isinstance(cached_genre, str) and cached_genre and cached_genre != "Electronic":
             genre = cached_genre
         else:
-            resolved_genre, genre_error = lookup_lastfm_genre(
-                session, lastfm_key, artist, title, filename, folder=file_path.parent.name,
+            resolved_genre, genre_error = lookup_genre(
+                session, artist, title, filename, folder=file_path.parent.name,
             )
             genre = resolved_genre
-            cache[genre_cache_key] = genre
             if genre_error and genre == "Electronic":
                 errors.append(genre_error)
+            else:
+                cache[genre_cache_key] = genre
 
     # -----------------------------------------------------------------
     # Essentia runs unconditionally: analysis is verification telemetry,
@@ -864,13 +904,12 @@ def main() -> int:
         return 0
 
     acoustid_key = os.getenv("ACOUSTID_API_KEY", ACOUSTID_API_KEY).strip()
-    lastfm_key = os.getenv("LASTFM_API_KEY", LASTFM_API_KEY).strip()
 
     cache = {} if args.no_cache else load_json(cache_path, {})
     session = requests.Session()
     session.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
 
-    print(f"[*] Processing {len(mp3_files)} MP3 files with Essentia + AcoustID/Last.fm...\n")
+    print(f"[*] Processing {len(mp3_files)} MP3 files with Essentia + AcoustID/MusicBrainz...\n")
 
     held: dict[str, dict] = {}
     if args.new_only:
@@ -887,7 +926,6 @@ def main() -> int:
             file_path,
             session,
             acoustid_key,
-            lastfm_key,
             dry_run=args.dry_run,
             preserve_existing=not args.overwrite,
             cache=cache,
