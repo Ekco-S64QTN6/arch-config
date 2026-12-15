@@ -1,0 +1,14 @@
+[Unit]
+Description=KAIA // INTRO: the demoscene intro across both monitors at login
+# Up as soon as KWin is, before the desktop, so the desktop loads behind it.
+After=plasma-kwin_wayland.service pipewire.service wireplumber.service
+Before=plasma-plasmashell.service
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/kaia-intro --login
+TimeoutStopSec=2
+
+[Install]
+WantedBy=plasma-workspace.target

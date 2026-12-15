@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# KAIA // MAZE: the screensaver (maze/maze.py), the same first-person view on
+# each monitor.
+#
+#   kaia-maze           run it now; any key, click or Esc ends it
+#   kaia-maze --watch   start it whenever the desktop is left idle, and end it
+#                       when someone comes back (kaia-maze.service runs this)
+#
+# KAIA_MAZE_IDLE_MIN (default 10): idle minutes before it starts.
+# KAIA_MAZE_FPS (default 30): frames a second.
+# KAIA_MAZE_LAYOUT (default mirror): span puts one view across both monitors.
+# KAIA_MAZE_FOV (default 75, or 110 spanning): degrees across the view.
+# KAIA_MAZE_NOT_DURING (default kaia-finetune): user units that keep it off.
+# ./install.sh maze builds the idle helper and adds the KWin rule kaia-maze,
+# which spreads the window over every monitor and keeps it above everything.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+case "${1:-}" in
+    "") exec python3 "$HERE/maze/maze.py" --play ;;
+    --watch) exec python3 "$HERE/maze/watch.py" ;;
+    *) echo "usage: kaia-maze [--watch]" >&2; exit 2 ;;
+esac

@@ -1,0 +1,16 @@
+[Unit]
+Description=KAIA // MAZE: the screensaver, started when the desktop is left idle
+After=plasma-kwin_wayland.service
+PartOf=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=%h/.local/bin/kaia-maze --watch
+# Minutes idle before the maze starts (systemctl --user edit kaia-maze to change).
+Environment=KAIA_MAZE_IDLE_MIN=10
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=5
+
+[Install]
+WantedBy=plasma-workspace.target

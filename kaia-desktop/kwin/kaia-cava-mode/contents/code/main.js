@@ -5,6 +5,8 @@
 // the widgets and under every window.
 
 var CAVA = "kaia-cava";
+// The login intro covers both monitors with its own picture; no bars over it.
+var INTRO = "kaia-intro";
 
 function cavaWindow() {
     var ws = workspace.windowList();
@@ -23,7 +25,7 @@ function onThisDesktop(w) {
 
 // A window that covers the whole of `out`.
 function fills(w, out) {
-    if (!w.normalWindow || w.minimized || w.resourceClass == CAVA) return false;
+    if (!w.normalWindow || w.minimized || w.resourceClass == CAVA || w.resourceClass == INTRO) return false;
     if (!w.output || w.output.name != out.name || !onThisDesktop(w)) return false;
     if (w.fullScreen) return true;
     var f = w.frameGeometry, g = out.geometry;

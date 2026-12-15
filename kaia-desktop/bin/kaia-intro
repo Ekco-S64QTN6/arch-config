@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# KAIA // INTRO: the demoscene intro across both monitors (intro/render.py),
+# or the cracktro (intro/cracktro.py). kaia-intro.service plays one at login,
+# before plasmashell, so the desktop loads behind it. Any key or click ends it.
+#
+#   kaia-intro              play the intro now
+#   kaia-intro cracktro     play the cracktro now
+#   kaia-intro --login      as the login service: wait for KWin's socket first
+#
+# KAIA_INTRO_VOLUME (0-100, default 70) sets how loud.
+# The KWin rule kaia-intro (./install.sh intro) spreads the window over both
+# monitors and keeps it above everything.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+NAME=kaia-intro
+LOGIN=0
+for arg in "$@"; do
+    case "$arg" in
+        --login) LOGIN=1 ;;
+        intro) NAME=kaia-intro ;;
+        cracktro) NAME=kaia-cracktro ;;
+        *) echo "usage: kaia-intro [--login] [intro|cracktro]" >&2; exit 2 ;;
+    esac
+done
+VIDEO="${XDG_DATA_HOME:-$HOME/.local/share}/kaia-desktop/intro/$NAME.mkv"
+
+if [[ ! -f "$VIDEO" ]]; then
+    echo "kaia-intro: $VIDEO is missing (./install.sh intro renders the intro; intro/cracktro.py the cracktro)" >&2
+    exit 1
+fi
+
+if (( LOGIN )); then
+    # KWin's unit counts as started before its Wayland socket exists.
+    for _ in $(seq 100); do
+        [[ -S "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0}" ]] && break
+        sleep 0.05
+    done
+fi
+
+exec mpv --no-config --load-scripts=no --really-quiet \
+    --wayland-app-id=kaia-intro --x11-name=kaia-intro --title="KAIA // INTRO" \
+    --force-window=immediate --border=no --ontop --geometry=3840x1080+0+0 \
+    --scale=nearest --dscale=nearest \
+    --osc=no --osd-level=0 --cursor-autohide=always \
+    --input-default-bindings=no --input-conf="$HERE/intro/input.conf" \
+    --keep-open=no --volume="${KAIA_INTRO_VOLUME:-70}" --audio-client-name=kaia-intro \
+    "$VIDEO"

@@ -9,6 +9,8 @@
 #   ./install.sh widgets    build and install only the widgets (then restart
 #                           plasmashell to load them); services are left alone
 #   ./install.sh overlay    reinstall the overlay and its KWin rule, restart it
+#   ./install.sh intro      render the login intro, its KWin rule and service
+#   ./install.sh maze       the screensaver: its idle helper, KWin rule and service
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -78,7 +80,7 @@ install_overlay() {
 # along the bottom of the monitor overlay.conf names (else the primary), at the
 # height it asks for.
 install_kwin_rule() {
-    local h want out geo x y w lift
+    local h want out geo x y w
     h="$(sed -n 's/^height *= *\([0-9]*\).*/\1/p' "$SHARE/overlay.conf" | head -1)"
     h="${h:-150}"
     # The monitor named by `output` in overlay.conf, or KDE's primary.
@@ -89,19 +91,9 @@ install_kwin_rule() {
     geo="$(echo "$out" | sed -n 2p)"
     x="${geo%%,*}"; y="${geo#*,}"; y="${y%% *}"; w="${geo##* }"; w="${w%%x*}"
     local hh="${geo##*x}"
-    # Sit on top of a panel along that monitor's bottom edge, not over it: a
-    # panel that dodges windows would hide for good under the bars. A floating
-    # panel's window is its height plus 8 px above and below.
-    lift="$(qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "
-        var lift = 0, ps = panels();
-        for (var i = 0; i < ps.length; i++) {
-            var g = screenGeometry(ps[i].screen);
-            if (ps[i].location === 'bottom' && g.x === $x && g.y === $y)
-                lift = Math.max(lift, ps[i].height + (ps[i].floating ? 16 : 0));
-        }
-        print(lift)" 2>/dev/null | tr -dc 0-9)"
-    lift="${lift:-0}"
-    y=$((y - lift))
+    # Flush with the monitor's bottom edge, over its bottom panel: the overlay
+    # is only up (kaia-cava-mode) while a window fills the monitor, and that
+    # window already hides a panel that dodges windows.
     local g="kaia-cava"
     local kw=(kwriteconfig6 --file kwinrulesrc --group "$g")
     "${kw[@]}" --key Description "Kaia cava overlay: click-through bars along the bottom of the main monitor"
@@ -247,6 +239,97 @@ install_theme() {
     say "colour scheme Kaia, the drop-down terminal's config, irssi's kaia theme (/set theme kaia)"
 }
 
+# KAIA // INTRO (intro/render.py): rendered once into $SHARE/intro, played by
+# kaia-intro.service as soon as KWin is up, before plasmashell, so the desktop
+# loads behind it. The KWin rule kaia-intro spreads it over every monitor and
+# keeps it above everything; Plasma's own splash screen is switched off so it
+# doesn't cover the intro's first seconds.
+# A KWin rule that spreads a window over every monitor, above everything:
+# cover_rule GROUP CLASS DESCRIPTION. Leaves the area covered in $COVERED.
+cover_rule() {
+    local g="$1" class="$2" desc="$3" geo x y w h
+    geo="$(kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | awk '
+        /Geometry:/ { split($2, p, ","); split($3, s, "x"); x = p[1] + 0; y = p[2] + 0; r = x + s[1]; b = y + s[2]
+                      if (!n++) { X = x; Y = y; R = r; B = b }
+                      else { if (x < X) X = x; if (y < Y) Y = y; if (r > R) R = r; if (b > B) B = b } }
+        END { print X, Y, R - X, B - Y }')"
+    read -r x y w h <<<"${geo:-0 0 3840 1080}"
+    local kw=(kwriteconfig6 --file kwinrulesrc --group "$g")
+    "${kw[@]}" --key Description "$desc"
+    "${kw[@]}" --key wmclass "$class";      "${kw[@]}" --key wmclassmatch 1
+    "${kw[@]}" --key types 1
+    "${kw[@]}" --key position "$x,$y";      "${kw[@]}" --key positionrule 2
+    "${kw[@]}" --key size "$w,$h";          "${kw[@]}" --key sizerule 2
+    "${kw[@]}" --key decorationpolicy none; "${kw[@]}" --key decorationpolicyrule 2
+    "${kw[@]}" --key above true;            "${kw[@]}" --key aboverule 2
+    "${kw[@]}" --key fullscreen false;      "${kw[@]}" --key fullscreenrule 2
+    # Keep-above alone shares the panels' layer, and at login the panels come
+    # up after the intro, on top of it. This layer is above them and every
+    # notification; only the volume OSD is higher.
+    "${kw[@]}" --key layer critical-notification; "${kw[@]}" --key layerrule 2
+    "${kw[@]}" --key skiptaskbar true;      "${kw[@]}" --key skiptaskbarrule 2
+    "${kw[@]}" --key skippager true;        "${kw[@]}" --key skippagerrule 2
+    "${kw[@]}" --key skipswitcher true;     "${kw[@]}" --key skipswitcherrule 2
+    "${kw[@]}" --key desktops "";           "${kw[@]}" --key desktopsrule 2
+    local order
+    order="$(kreadconfig6 --file kwinrulesrc --group General --key Order)"
+    case ",$order," in
+        *",$g,"*) ;;
+        *) kwriteconfig6 --file kwinrulesrc --group General --key Order "${order:+$order,}$g" ;;
+    esac
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    COVERED="$x,$y ${w}x$h"
+}
+
+install_intro() {
+    local video="$SHARE/intro/kaia-intro.mkv"
+    if [[ ! -f "$video" || "$HERE/intro/render.py" -nt "$video" ]]; then
+        say "rendering the intro (a minute or two, on the CPU)"
+        nice -n 10 python3 "$HERE/intro/render.py" --out "$video"
+    fi
+    cover_rule kaia-intro kaia-intro "KAIA // INTRO: the login intro across every monitor, above everything"
+    # No splash screen: the intro is the splash. The old setting is kept.
+    mkdir -p "$SHARE/backup"
+    [[ -f "$SHARE/backup/ksplashrc.before" ]] || cp "$HOME/.config/ksplashrc" "$SHARE/backup/ksplashrc.before" 2>/dev/null \
+        || : > "$SHARE/backup/ksplashrc.before"
+    kwriteconfig6 --file ksplashrc --group KSplash --key Engine none
+    kwriteconfig6 --file ksplashrc --group KSplash --key Theme None
+    mkdir -p "$UNITS"
+    install -m 0644 "$HERE/systemd/kaia-intro.service" "$UNITS/kaia-intro.service"
+    systemctl --user daemon-reload
+    systemctl --user enable kaia-intro.service >/dev/null 2>&1
+    say "intro: $video, KWin rule kaia-intro at $COVERED, kaia-intro.service at login, splash screen off"
+}
+
+install_maze() {
+    # The idle helper: KWin says when the desktop goes idle and comes back
+    # (ext-idle-notify-v1); Plasma on Wayland answers no other way.
+    if ! command -v wayland-scanner >/dev/null || ! command -v cc >/dev/null; then
+        echo "install.sh: the maze's idle helper needs wayland-scanner and a C compiler (pacman -S wayland gcc)" >&2
+        return 1
+    fi
+    local tmp
+    tmp="$(mktemp -d)"
+    wayland-scanner client-header "$HERE/maze/ext-idle-notify-v1.xml" "$tmp/ext-idle-notify-v1.h"
+    wayland-scanner private-code "$HERE/maze/ext-idle-notify-v1.xml" "$tmp/ext-idle-notify-v1.c"
+    mkdir -p "$SHARE/maze"
+    cc -O2 -I"$tmp" -o "$SHARE/maze/kaia-idle" "$HERE/maze/kaia-idle.c" "$tmp/ext-idle-notify-v1.c" -lwayland-client
+    rm -rf "$tmp"
+    cover_rule kaia-maze kaia-maze "KAIA // MAZE: the screensaver across every monitor, above everything"
+    # It takes the keyboard, so the key that wakes the desktop ends the maze
+    # and goes to nothing behind it.
+    local kw=(kwriteconfig6 --file kwinrulesrc --group kaia-maze)
+    "${kw[@]}" --key acceptfocus true;      "${kw[@]}" --key acceptfocusrule 2
+    "${kw[@]}" --key fsplevel 0;            "${kw[@]}" --key fsplevelrule 2
+    qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
+    mkdir -p "$UNITS"
+    install -m 0644 "$HERE/systemd/kaia-maze.service" "$UNITS/kaia-maze.service"
+    systemctl --user daemon-reload
+    systemctl --user enable kaia-maze.service >/dev/null 2>&1
+    systemctl --user restart kaia-maze.service
+    say "maze: $SHARE/maze/kaia-idle, KWin rule kaia-maze at $COVERED, kaia-maze.service watching for idle"
+}
+
 case "${1:-all}" in
     build) build ;;
     widgets)
@@ -256,6 +339,8 @@ case "${1:-all}" in
         ;;
     overlay) install_overlay; install_kwin_rule; install_cava_desktop; systemctl --user restart kaia-cava.service ;;
     pictures) install_pictures ;;
+    intro) install_bin; install_cava_desktop; install_intro ;;
+    maze) install_bin; install_maze ;;
     all)
         build
         install_widgets
@@ -268,7 +353,9 @@ case "${1:-all}" in
         install_services
         install_apps
         install_theme
+        install_intro
+        install_maze
         say "done: now ./layout.sh puts the widgets on the desktop"
         ;;
-    *) echo "usage: $0 [build|widgets|overlay|pictures|all]" >&2; exit 2 ;;
+    *) echo "usage: $0 [build|widgets|overlay|pictures|intro|maze|all]" >&2; exit 2 ;;
 esac

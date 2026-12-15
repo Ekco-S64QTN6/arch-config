@@ -93,8 +93,8 @@ Change the picture: Configure Desktop → Wallpaper → Choose….
 `~/.local/share/kaia-desktop/overlay.conf`: height, gap, opacity, peak caps,
 mirrored bars. After changing it: `./install.sh overlay`. To see it without
 music: `~/.local/share/kaia-desktop/venv/bin/python ~/.local/share/kaia-desktop/kaia-cava.py --demo`.
-It runs along the monitor named by `output` (empty: KDE's primary), on top of
-that monitor's bottom panel; KWin's rule `kaia-cava` places it.
+It runs along the monitor named by `output` (empty: KDE's primary), flush with
+that monitor's bottom edge; KWin's rule `kaia-cava` places it.
 
 ## The codec
 
@@ -137,6 +137,141 @@ installer only ever starts it. The frame's place is in both `layout.js` and
 `bin/kaia-irc`: move one, move the other. irssi uses `kaia.theme` (installed in
 `~/.irssi`); the colours come from kitty's `kaia.conf`.
 
+## The intro
+
+**KAIA // INTRO** plays across both monitors when you log in: thirty seconds
+of pixel art with a chiptune, all drawn and synthesised by `intro/render.py`.
+
+1. Her BIOS boots on the left monitor while the right one dials KAIA-OPOLIS:
+   the number is K-A-I-A-O-N-L on a phone keypad, with the handshake on a
+   scope.
+2. A starfield warp. A link comes up out of static: Kaia at her window in the
+   rain, the city alive behind her, lightning on the drops, the music's
+   spectrum along its foot. The plasma cuts to her second window, out of
+   focus; the tunnels cut back.
+3. The chrome logo assembles out of flying pixels. Copper bars roll behind it,
+   and a sine scroller with a reflection runs the width of both screens.
+4. A plasma and a ball knot. Pixel walks along the scroller and stops to say
+   MRRP.
+5. Twin circuit-board tunnels. Then "WELCOME BACK", and both monitors switch
+   off like CRTs onto the desktop.
+
+It is drawn at 960x270, a quarter of 3840x1080, and shown at exactly 4x with
+nearest scaling, so the pixels stay square. 140 BPM, 60 fps.
+
+`kaia-intro.service` starts it as soon as KWin is up, before plasmashell, so
+the desktop loads behind it. Any key or click ends it. The KWin rule
+`kaia-intro` spreads the window over every monitor and puts it in the
+critical-notification layer, above the panels (which come up after it) and
+every notification. Plasma's splash screen is off, so it can't cover the intro's first
+seconds.
+
+```bash
+kaia-intro                                  # play it now
+KAIA_INTRO_VOLUME=40 kaia-intro             # quieter (default 70)
+python3 intro/render.py --stills 9,16,23    # look at frames, as PNGs
+python3 intro/render.py --share             # also kaia-intro-share.mp4 (3840x1080) to post
+./install.sh intro                          # re-render after changing render.py, and reinstall
+```
+
+The video lives in `~/.local/share/kaia-desktop/intro/` (about 100 MB, not in
+git). `./install.sh intro` renders it again whenever `render.py` is newer.
+Rendering takes about a minute and uses only the CPU. The scroller text, the
+name the outro welcomes (`--name`) and the song are all in `render.py`.
+
+### The cracktro
+
+**KAIA // CRACKTRO** (`intro/cracktro.py`) is the other take: a
+turn-of-the-millennium console cracktro, 36 seconds at 1280x360 (640x360 a
+monitor, shown at 3x) in 16-bit colour. Its tune is electro-pop in the manner
+of the early-nineties German synth records, at 128 BPM: a sequencer arpeggio
+in chip pulses, a bouncing octave bass, string-machine chords, a singing lead,
+and a robot voice that says "Kaia".
+
+1. An NFO on the left monitor; KAIA in blocks on the right, then PRESENTS.
+2. The left monitor becomes her window, resolving out of big pixels on the
+   beat: Kaia looking out over the city in the rain. A chrome KAIA in solid
+   3D flies in on the right over copper bars, and the module loads.
+3. The tune proper. The window is alive: rain runs down the glass behind her,
+   the city's lights twinkle, the tower's neon stutters, the flying cars'
+   lights blink, her circuitry pulses with the kick, and lightning hits on the
+   drops. A glenz vector hangs in her room beside the channels' VU meters; the
+   logo swings on the beat over a release list of her projects, and a sine
+   scroller runs across both screens.
+4. The breakdown: thunder, then a second window, her head and shoulders
+   against a city out of focus. Greetings over a Julia fractal, the logo spins
+   once, and Pixel trots along the scroller to say MRRP.
+5. The last chorus over a rotozoomer, with the credits; then "WELCOME BACK"
+   and both CRTs switch off.
+
+```bash
+kaia-intro cracktro                             # play it now
+python3 intro/cracktro.py --stills 9,22,33      # look at frames, as PNGs
+python3 intro/cracktro.py                       # render it (a few minutes, every core but four)
+python3 intro/cracktro.py --share               # also kaia-cracktro-share.mp4 (3840x1080)
+```
+
+It renders to `~/.local/share/kaia-desktop/intro/kaia-cracktro.mkv`. The two
+windows are crops of images from `~/Pictures/Kaia Images`, kept in
+`intro/art/` (`--make-art DIR` crops them again; `ART_SOURCES` says which
+images and where), and `intro/window.py` brings them to life for both intros. The release list, the greetings, the credits and the
+scroller text are lists in `cracktro.py`, and the song is written out there
+note by note.
+
+## The maze
+
+**KAIA // MAZE** is the screensaver, after the old 3D maze screensaver. A maze
+is built, and the camera walks it with its right hand on the wall until it
+finds the way out, then logs out and into a new one. The walls are hers:
+circuit panels and purple brick, terminals (with this machine's kernel and
+uptime), windows onto KAIA-opolis in the rain, a penguin, a gear, a neon KAIA
+and nine pictures of her, hung somewhere new in every maze. Pixel wanders the
+corridors and stops to say MRRP. Glass octahedra float in some corridors: walk
+through one and the world rolls over, until the next. Each maze has a theme:
+rooftop (open to the night sky, raining), office (ceiling lights and carpet)
+or circuit. The exit is a door of light at the end of a dead end.
+
+Each monitor shows the same first-person view, 75 degrees across. It is drawn
+live, not played from a video: a raycaster in numpy on the CPU (thin walls,
+floor and sky cast per pixel, sprites behind a depth buffer), 480x270 a
+monitor shown at 4x in 16-bit colour at 30 fps. A frame takes about 10 ms, so
+it uses about a quarter of one core, niced. mpv shows the frames, told not to hold the desktop
+awake itself.
+
+`kaia-maze.service` starts it after 10 idle minutes (`kaia-maze --watch`,
+`maze/watch.py`). Plasma on Wayland won't say how long the desktop has been
+idle (`GetSessionIdleTime` is "not supported on this platform"), so a small
+helper, `maze/kaia-idle.c`, asks KWin through the ext-idle-notify protocol,
+which says both when the desktop goes idle and when someone comes back. Any
+key, click or Esc ends the maze, and so does moving the mouse; the KWin rule
+`kaia-maze` gives it the keyboard, so the key that wakes the desktop goes to
+nothing behind it. It doesn't start while
+
+- something holds the desktop awake: a playing video (KWin itself waits), a
+  game or a call, or the "block sleep" switch;
+- the screen is locked;
+- `kaia-finetune` is running: training wants the GPU, and mpv's window takes a
+  little of it (`KAIA_MAZE_NOT_DURING` lists the units).
+
+If Plasma is set to turn the screens off when idle, the maze stops then.
+
+```bash
+kaia-maze                                         # run it now (any key or click ends it)
+python3 maze/maze.py --stills 30,90               # look at frames, as PNGs
+python3 maze/maze.py --out clip.mp4 --seconds 60  # a clip to share
+python3 maze/maze.py --bench 300                  # how long a frame takes here
+KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
+KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
+systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner
+journalctl --user -u kaia-maze                    # when it started and stopped, and why it didn't
+./install.sh maze                                 # build the helper; the KWin rule kaia-maze; the service
+```
+
+Her pictures are crops of images from `~/Pictures/Kaia Images`, kept in
+`maze/art/paintings.webp` (`maze.py --make-art DIR` crops them again;
+`PAINTINGS` says which images and where). Everything else, the textures, the
+sky and the city, `maze.py` draws as it starts.
+
 ## When the GPU runs out of memory
 
 Kaia's model takes about 10 of the card's 12 GB; with a stream or a game on
@@ -160,6 +295,8 @@ most once every 5 minutes. By hand: `systemctl --user restart plasma-plasmashell
   folder over `~/.local/share/applications/mpv.desktop` (it runs `mpv-single`),
   then `kbuildsycoca6`.
 - GPU watch: `systemctl --user disable --now kaia-gpu-watch`.
+- Intro: `systemctl --user disable kaia-intro`; the splash screen back in System
+  Settings → Colours & Themes → Splash Screen.
 - IRC: `systemctl --user disable --now kaia-irc`; irssi's own colours: `/set theme default`.
 - Everything KDE, and irssi's config: the `*.before` files in the backup folder.
 
@@ -168,12 +305,14 @@ most once every 5 minutes. By hand: `systemctl --user restart plasma-plasmashell
 ```
 plasmoids/     the widgets (common/ is copied into each at build)
 wallpaper/     KAIA, the left monitor's wallpaper (the picture and cava's bars); draw.py draws the pictures
-kwin/          kaia-cava-mode: the overlay only over a window that fills its monitor
+kwin/          kaia-cava-mode: the overlay only over a window that fills its monitor (never the intro)
+intro/         render.py and cracktro.py draw and score the intros; window.py: her window, alive; input.conf: any key or click ends them
+maze/          maze.py draws KAIA // MAZE; watch.py starts it when idle; kaia-idle.c asks KWin about idle
 config/        every widget's Configure → Look page (its glass), copied in at build
 codec/         CORE's codec page (the animator and renderer are copied in from Kaiacord)
 portrait/      the codec's face (KaiaBooth's portraits/t2) and its landmarks
 overlay/       kaia-cava.py, cava.conf, overlay.conf
-systemd/       kaiacord, kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch user services
+systemd/       kaiacord, kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch, kaia-intro, kaia-maze user services
 bin/kaia-bot   start/stop/restart without ever running two
 bin/kaia-irc   irssi in the right monitor's IRC frame
 bin/kaia-sysinfo  top / systems / weather, as JSON, for the right monitor's widgets
@@ -181,6 +320,8 @@ bin/kaia-drop  Meta+Return: show or hide the drop-down kitty
 bin/kaia-ops-window  ⌁ OPS: KAIA // OPS in its own window, or forward if open
 bin/kaia-gpu-watch  redraw the desktop after the GPU runs out of video memory
 bin/kaia-play  opening media: music in the background (NOW PLAYING), videos in mpv's window
+bin/kaia-intro  play KAIA // INTRO, or the cracktro (the login service runs it with --login)
+bin/kaia-maze  run KAIA // MAZE now, or watch for idle and run it then (--watch)
 applications/  kaia-drop.desktop, and mpv.desktop (runs kaia-play)
 irssi/         kaia.theme
 kitty/         kaia.conf (palette), quick-access-terminal.conf
