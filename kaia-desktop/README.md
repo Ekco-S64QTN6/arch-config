@@ -259,6 +259,7 @@ If Plasma is set to turn the screens off when idle, the maze stops then.
 kaia-maze                                         # run it now (any key or click ends it)
 python3 maze/maze.py --stills 30,90               # look at frames, as PNGs
 python3 maze/maze.py --out clip.mp4 --seconds 60  # a clip to share
+python3 maze/trailer.py --out trailer.mp4         # the trailer: 52 s, 4K at 60 fps, with music
 python3 maze/maze.py --bench 300                  # how long a frame takes here
 KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
 KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
