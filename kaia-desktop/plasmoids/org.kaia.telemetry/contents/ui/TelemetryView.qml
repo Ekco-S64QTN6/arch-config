@@ -170,7 +170,8 @@ Item {
     KaiaPanel {
         glass: tele.glass
         anchors.fill: parent
-        title: "Core Telemetry"
+        channel: "03"
+        title: "Telemetry"
         subtitle: gpuName.value ? String(gpuName.value).replace("NVIDIA GeForce ", "") : ""
         header: [
             Text {

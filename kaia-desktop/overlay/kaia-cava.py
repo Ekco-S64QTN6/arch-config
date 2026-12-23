@@ -47,9 +47,9 @@ DEFAULTS = {
     "feed_port": "47434",   # the bars, to the KAIA wallpaper (127.0.0.1 only); 0: off
 }
 
-GREEN = QColor("#3dff8a")
-CYAN = QColor("#00f0ff")
-PINK = QColor("#ff2fd1")
+GREEN = QColor("#72f8af")
+CYAN = QColor("#6ae5db")
+PINK = QColor("#ffad72")
 
 
 def load_settings() -> dict:

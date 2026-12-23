@@ -40,7 +40,8 @@ Item {
     KaiaPanel {
         glass: clock.glass
         anchors.fill: parent
-        title: "KAIA // TIME"
+        channel: "07"
+        title: "Local time"
         subtitle: "week " + clock.isoWeek(clock.now) + " · day " + clock.dayOfYear(clock.now)
         accent: T.green
 
@@ -59,14 +60,14 @@ Item {
                         text: clock.p(clock.now.getHours()) + ":" + clock.p(clock.now.getMinutes())
                         color: T.green
                         font { family: T.mono; pixelSize: 70; weight: Font.DemiBold; letterSpacing: 2 }
-                        layer.enabled: true
+                        layer.enabled: GraphicsInfo.api !== GraphicsInfo.Software
                         layer.effect: MultiEffect {
                             shadowEnabled: true
                             shadowColor: T.green
                             shadowBlur: 0.9
                             shadowHorizontalOffset: 0
                             shadowVerticalOffset: 0
-                            shadowOpacity: 0.55
+                            shadowOpacity: 0.24
                         }
                     }
                     Text {

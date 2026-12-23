@@ -58,6 +58,14 @@ Item {
     readonly property var pts: line(history)
     readonly property var pts2: two ? line(history2) : []
 
+    // 15-second divisions in the 90-second trace.
+    Repeater {
+        model: 5
+        Rectangle {
+            x: Math.round((index + 1) * spark.width / 6)
+            width: 1; height: spark.height; color: T.line; opacity: 0.44
+        }
+    }
     // Floor and half-way marks.
     Rectangle {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }

@@ -27,7 +27,8 @@ Item {
     KaiaPanel {
         glass: procs.glass
         anchors.fill: parent
-        title: "PROCESSES"
+        channel: "09"
+        title: "Processes"
         subtitle: procs.d ? procs.d.tasks + " tasks · " + procs.d.cores + " cores" : ""
         accent: T.purple
 
@@ -62,11 +63,15 @@ Item {
                     // An empty slot keeps its place, so the table never reflows.
                     opacity: p ? 1 : 0
                     Behavior on opacity { NumberAnimation { duration: 300 } }
+                    Rectangle {
+                        Layout.preferredWidth: 2; Layout.preferredHeight: 12
+                        color: row.tone; opacity: row.cpu > 1 ? 0.85 : 0.18
+                    }
                     Text {
                         text: row.p ? row.p.pid : ""
                         color: T.dim
                         font { family: T.mono; pixelSize: 11 }
-                        Layout.preferredWidth: 62
+                        Layout.preferredWidth: 50
                     }
                     Text {
                         text: row.p ? row.p.name : ""

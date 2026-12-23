@@ -3,7 +3,7 @@ import QtWebSockets
 
 // cava's bars, from kaia-cava's feed (ws://127.0.0.1:port), drawn as the
 // overlay draws them: green at the edges to cyan in the middle, fading to
-// pink at the tips, with a soft halo and a falling pink cap. Off the feed
+// amber at the tips, with a soft halo and a falling cap. Off the feed
 // (kaia-cava down), there are no bars; it tries again every few seconds.
 Item {
     id: bars
@@ -21,9 +21,9 @@ Item {
     property var vals: []
     property var caps: []
 
-    readonly property color green: "#3dff8a"
-    readonly property color cyan: "#00f0ff"
-    readonly property color pink: "#ff2fd1"
+    readonly property color green: "#72f8af"
+    readonly property color cyan: "#6ae5db"
+    readonly property color pink: "#ffad72"
     readonly property real bw: Math.max(1, (width - gap * (count - 1)) / count)
 
     // Which bar a slot shows: mirrored, the lows sit in the middle.

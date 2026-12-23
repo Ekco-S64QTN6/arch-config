@@ -49,14 +49,15 @@ Item {
     readonly property var mood: live && live.mood ? live.mood : null
     readonly property var models: live && live.ollama && live.ollama.models ? live.ollama.models : []
     readonly property var gpu: live && live.system ? live.system.gpu : null
-    // Her strongest need: its row in STATE is marked.
+    // What she is running lowest on: its row in STATE is marked. A full bar is
+    // a need that is met.
     readonly property string need: {
         if (!desires) return ""
-        var best = "", v = -1
+        var low = "", v = 2
         var keys = ["social", "intellectual", "creative", "rest"]
         for (var i = 0; i < keys.length; i++)
-            if ((desires[keys[i]] || 0) > v) { v = desires[keys[i]] || 0; best = keys[i] }
-        return best
+            if ((desires[keys[i]] || 0) < v) { v = desires[keys[i]] || 0; low = keys[i] }
+        return low
     }
 
     function poll() {
@@ -115,7 +116,7 @@ Item {
             if (best && core.art && best.id !== core.art.id && codec.item) codec.item.event("capture", "")
             core.art = best
         })
-        T.get("/api/src/desires", function (d) { core.desires = d.now })
+        T.get("/api/src/desires", function (d) { core.desires = d.met || null })
         T.get("/api/logs?limit=1&level=INFO&q=" + encodeURIComponent("Inner monologue"), function (d) {
             var seq = d.lines && d.lines.length ? d.lines[d.lines.length - 1][0] : 0
             if (seq === core.thoughtSeq) return
@@ -168,6 +169,7 @@ Item {
             glass: core.glass
             Layout.fillWidth: true
             Layout.preferredHeight: 352
+            Layout.maximumHeight: 352
             accent: T.cyanSoft
 
             Item {
@@ -254,8 +256,8 @@ Item {
                     anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
                     height: 26
                     width: footer.implicitWidth + 22
-                    color: Qt.rgba(0.02, 0.05, 0.08, 0.85)
-                    border { width: 1; color: Qt.rgba(0.24, 0.83, 0.91, 0.6) }
+                    color: T.alpha(T.bg, 0.82)
+                    border { width: 1; color: T.alpha(T.cyan, 0.5) }
                     Row {
                         id: footer
                         anchors.centerIn: parent
@@ -266,7 +268,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                         }
                         Text {
-                            text: "KAIA – A.I. OPERATIVE  |  SYSTEM SYNC: " + (core.linked ? "OK" : core.hold === "restart" || core.hold === "start" ? "RESYNC" : core.opsUp ? "DOWN" : "NO OPS")
+                            text: "KAIA  /  " + (core.linked ? "LINKED" : core.hold === "restart" || core.hold === "start" ? "RESYNC" : core.opsUp ? "DOWN" : "NO OPS")
                             color: T.text
                             font { family: T.mono; pixelSize: 12; letterSpacing: 0.6 }
                         }
@@ -280,7 +282,9 @@ Item {
             glass: core.glass
             Layout.fillWidth: true
             Layout.preferredHeight: 372
-            title: "Kaia // State"
+            Layout.fillHeight: core.art === null
+            channel: "01"
+            title: "State"
             subtitle: core.mood && core.mood.last_updated ? T.ago(core.mood.last_updated, core.now) : ""
             accent: T.cyanSoft
             header: [
@@ -317,7 +321,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10
-                        // The strongest need: marked, in its colour.
+                        // What she is lowest on: marked, in its colour.
                         readonly property bool needed: modelData.n !== undefined && modelData.n === core.need
                         Text {
                             Layout.preferredWidth: 92
@@ -327,16 +331,16 @@ Item {
                         }
                         Meter {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 9
-                            segments: 24
-                            value: modelData.signed ? (modelData.v + 1) / 2 : modelData.v
+                            Layout.preferredHeight: 7
+                            segments: 36
+                            value: !core.opsUp ? 0 : modelData.signed ? (modelData.v + 1) / 2 : modelData.v
                             tint: modelData.c
                         }
                         Text {
                             Layout.preferredWidth: 46
                             horizontalAlignment: Text.AlignRight
-                            text: (modelData.signed && modelData.v > 0 ? "+" : "") + Number(modelData.v || 0).toFixed(2)
-                            color: modelData.c
+                            text: !core.opsUp ? "—" : (modelData.signed && modelData.v > 0 ? "+" : "") + Number(modelData.v || 0).toFixed(2)
+                            color: core.opsUp ? modelData.c : T.dim
                             font { family: T.mono; pixelSize: 12 }
                         }
                     }
@@ -390,8 +394,8 @@ Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 28
                             readonly property bool hot: core.armed === modelData.n
-                            color: hot ? Qt.rgba(1, 0.18, 0.82, 0.22) : mouse.containsMouse ? T.alpha(modelData.c, 0.16) : "transparent"
-                            border { width: 1; color: hot ? T.pink : modelData.c }
+                            color: hot ? T.alpha(T.orange, 0.22) : mouse.containsMouse ? T.alpha(modelData.c, 0.16) : "transparent"
+                            border { width: 1; color: hot ? T.pink : T.alpha(modelData.c, 0.52) }
                             Text {
                                 anchors.centerIn: parent
                                 text: parent.hot ? "CONFIRM?" : modelData.label
@@ -416,7 +420,8 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             visible: core.art !== null
-            title: "Kaia // Art"
+            channel: "02"
+            title: "Artwork"
             // A crossbreed's title is two sheep long: it is cut short, its age is not.
             subtitle: core.art ? core.art.title : ""
             accent: T.green

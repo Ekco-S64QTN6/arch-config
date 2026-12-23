@@ -10,7 +10,7 @@ Item {
     id: irc
     implicitWidth: 820
     implicitHeight: 1008
-    property real glass: T.glassDense
+    property real glass: 0.40
 
     Exec { id: svc; command: "systemctl --user is-active kaia-irc.service"; json: false; interval: 5000 }
     readonly property bool up: svc.value === "active"
@@ -18,8 +18,9 @@ Item {
     KaiaPanel {
         glass: irc.glass
         anchors.fill: parent
-        title: "KAIA // IRC"
-        subtitle: "irssi · click in to type"
+        channel: "06"
+        title: "IRC"
+        subtitle: "irssi"
         accent: T.cyan
 
         header: Pill {

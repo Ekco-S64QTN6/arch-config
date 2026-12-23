@@ -31,7 +31,8 @@ Item {
     KaiaPanel {
         glass: sys.glass
         anchors.fill: parent
-        title: "KAIA // SYSTEMS"
+        channel: "08"
+        title: "Services"
         subtitle: "systemd · controls"
         accent: sys.failed.length > 0 ? T.red : T.cyanSoft
 
@@ -127,7 +128,7 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
-                visible: !!sys.d && sys.failed.length === 0 && !(sys.controls && sys.controls.failed.length)
+                visible: !!sys.d && sys.units.length > 0 && sys.units.every(u => u.state !== "unknown") && sys.failed.length === 0 && !(sys.controls && sys.controls.failed.length)
                 text: "all clear"
                 color: T.green
                 font { family: T.mono; pixelSize: 11; letterSpacing: 1 }

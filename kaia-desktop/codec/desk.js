@@ -120,8 +120,8 @@
     ['ponder', (c) => (c.flavor === 'thinking' ? 3 : 1), (d) => d.steps([[{ browAsym: 0.3, smileAsym: -0.15, browRaise: 0.12 }, 3.6, 'aside']])],
     ['slow blink', (c) => (c.v > 0.15 ? 1.3 : 0.4), (d) => d.steps([[{ lid: 0.8, smile: 0.14 }, 0.9, 'you'], [{ smile: 0.1 }, 0.8, 'you']])],
     ['yawn', (c) => (c.night ? 2.2 : c.e < 0.3 || c.mood === 'sleepy' ? 1.2 : 0.12), (d) => d.steps([
-      [{ mouthOpen: 0.6, lid: 0.5, pitch: -0.14, browRaise: 0.25 }, 1.4],
-      [{ mouthOpen: 0.06, lid: 0.32 }, 0.9],
+      [{ mouthOpen: 0.68, lid: 0.65, pitch: -0.14, browRaise: 0.25 }, 1.4],
+      [{ mouthOpen: 0.04, lid: 0.32 }, 0.9],
     ])],
     ['sigh', (c) => (c.v < -0.1 || c.flavor === 'calm' ? 1.2 : 0.25), (d) => d.steps([
       [{ pitch: -0.08, lid: 0.12, mouthOpen: 0.1 }, 0.9],
@@ -203,7 +203,7 @@
       if (kind === 'said') {
         const line = String(text || '') || murmur();
         this.codec.speak(line);
-        dur += Math.min(140, line.length) / 30;
+        dur += this.a.speech.duration;
       }
       this.act = { kind, rank: E.rank, mood: E.mood || null, until: this.t + dur };
       this.queue = [];
@@ -321,7 +321,7 @@
     }
   }
 
-  // Drawn on the CPU (no GPU in this browser), the shaders cost cores: there she moves at 6.
+  // Software GL can be costly. Keep idle cheap and sample blinks and speech more often.
   function softwareGL() {
     try {
       const gl = document.createElement('canvas').getContext('webgl2');
@@ -353,7 +353,17 @@
       // The director steps with her frames, so it rests when she isn't drawn.
       const director = this.director = new Director(this);
       const step = this.animator.update.bind(this.animator);
-      this.animator.update = (dt) => { director.tick(Math.max(0, Math.min(0.1, dt))); return step(dt); };
+      this.animator.update = (dt) => {
+        director.tick(Math.max(0, Math.min(0.2, dt)));
+        const pose = step(dt);
+        if (soft) {
+          const a = this.animator;
+          const active = !a.speech.done || pose.mouthOpen > 0.12 || a.blink.start >= 0
+            || a.blink.next - a.time < 0.20 || Math.abs(a.springs.gazeX.v) > 0.2;
+          this.frameInterval = 1000 / (active ? 16 : 6);
+        }
+        return pose;
+      };
       this.animator.boot();
       requestAnimationFrame((t) => this._frame(t));
     }
@@ -392,7 +402,7 @@
         if (last) c.director.state(last);
         listen(c.director);
       }
-      console.info('[desk] codec running: ' + (c.renderer ? (soft ? 'software GL, 6 fps' : 'GPU, 30 fps') : 'no WebGL2, still portrait'));
+      console.info('[desk] codec running: ' + (c.renderer ? (soft ? 'software GL, 6–16 fps' : 'GPU, 30 fps') : 'no WebGL2, still portrait'));
     })
     .catch((e) => console.error('[desk] codec:', e));
 })();

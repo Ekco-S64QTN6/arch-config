@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtWebSockets
 import org.kde.plasma.private.mpris as Mpris
 import "Theme.js" as T
 
@@ -49,7 +50,8 @@ Item {
     KaiaPanel {
         glass: media.glass
         anchors.fill: parent
-        title: "NOW PLAYING"
+        channel: "04"
+        title: "Playback"
         subtitle: media.has ? (media.player.identity || "") : ""
         accent: T.pink
 
@@ -154,21 +156,82 @@ Item {
             }
         }
 
-        Column {
-            anchors.centerIn: parent
+        // When MPRIS is silent, keep the sound from games, calls and browsers
+        // visible. The existing Cava feed sends N levels followed by N peaks.
+        Item {
+            id: scope
+            anchors.fill: parent
             visible: !media.has
-            spacing: 6
+            property var frame: []
+            readonly property bool live: socket.status === WebSocket.Open
+            WebSocket {
+                id: socket
+                url: "ws://127.0.0.1:47434"
+                active: scope.visible && !retry.running
+                onBinaryMessageReceived: function (message) {
+                    scope.frame = new Uint8Array(message)
+                }
+                onStatusChanged: function (status) {
+                    if (status === WebSocket.Error || status === WebSocket.Closed) {
+                        scope.frame = []
+                        if (scope.visible && !retry.running) retry.start()
+                    }
+                }
+            }
+            Timer { id: retry; interval: 5000 }
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "NOTHING PLAYING"
+                text: "SYSTEM AUDIO"
+                font { family: T.mono; pixelSize: 11; letterSpacing: 1.5 }
                 color: T.mid
-                font { family: T.mono; pixelSize: 16; letterSpacing: 3 }
             }
             Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "music or video in any app shows here"
-                color: T.dim
-                font { family: T.mono; pixelSize: 11 }
+                anchors.right: parent.right
+                text: scope.live ? "CAVA" : "NO FEED"
+                font { family: T.mono; pixelSize: 11; letterSpacing: 1.5 }
+                color: scope.live ? T.green : T.dim
+            }
+            Item {
+                anchors { fill: parent; topMargin: 26; bottomMargin: 25 }
+                Repeater {
+                    model: 5
+                    Rectangle {
+                        y: Math.round(index * (parent.height-1) / 4)
+                        width: parent.width; height: 1; color: T.line; opacity: 0.45
+                    }
+                }
+                Repeater {
+                    model: 64
+                    Item {
+                        readonly property int n: Math.floor(scope.frame.length / 2)
+                        readonly property int bin: Math.floor(index * n / 64)
+                        x: index * parent.width / 64
+                        width: parent.width / 64 - 2; height: parent.height
+                        Rectangle {
+                            width: parent.width
+                            anchors.bottom: parent.bottom
+                            height: parent.n ? Math.max(2, parent.height * scope.frame[parent.bin] / 255) : 2
+                            color: T.cyanSoft
+                        }
+                        Rectangle {
+                            width: parent.width; height: 2
+                            visible: parent.n > 0 && scope.frame[parent.bin + parent.n] > 3
+                            y: parent.n ? (parent.height - height) * (1 - scope.frame[parent.bin + parent.n] / 255) : 0
+                            color: T.orange
+                        }
+                    }
+                }
+            }
+            Row {
+                anchors.bottom: parent.bottom
+                Repeater {
+                    model: ["BASS", "MID", "HIGH"]
+                    Text {
+                        width: scope.width / 3
+                        horizontalAlignment: [Text.AlignLeft, Text.AlignHCenter, Text.AlignRight][index]
+                        text: modelData; color: T.dim
+                        font { family: T.mono; pixelSize: 10; letterSpacing: 1.2 }
+                    }
+                }
             }
         }
     }

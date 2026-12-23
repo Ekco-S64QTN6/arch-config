@@ -1,27 +1,27 @@
 .pragma library
-// Kaia's palette: the KAIA // OPS dashboard's, on her mockup's navy panels.
+// Astra • phosphor, oxidised copper and amber.
 
-var bg      = "#04060c"
-var panel   = Qt.rgba(0.024, 0.051, 0.086, 0.86)
+var bg      = "#02090a"
+var panel   = Qt.rgba(0.018, 0.064, 0.067, 0.86)
 // How much a panel hides the wallpaper behind it: 0 is clear, 1 is solid.
 // glass for the left monitor's widgets, glassDense for the right's (more
 // text, a brighter wallpaper). A widget's Configure → Look overrides either.
-var glass     = 0.56
-var glassDense= 0.74
-var panel2  = Qt.rgba(0.035, 0.075, 0.118, 0.90)
-var line    = "#18223a"
-var cyan    = "#00f0ff"
-var cyanSoft= "#3fd4e8"
-var green   = "#3dff8a"
-var yellow  = "#ffe45c"
-var orange  = "#ffa23d"
-var red     = "#ff3860"
-var pink    = "#ff2fd1"
-var purple  = "#a259ff"
-var text    = "#d6e2ff"
-var mid     = "#8fa0c4"
-var dim     = "#5d6b8f"
-var faint   = "#2a3554"
+var glass     = 0.72
+var glassDense= 0.81
+var panel2  = Qt.rgba(0.032, 0.101, 0.104, 0.90)
+var line    = "#20403e"
+var cyan    = "#6ae5db"
+var cyanSoft= "#81dbcc"
+var green   = "#72f8af"
+var yellow  = "#ffd595"
+var orange  = "#ff9c52"
+var red     = "#ff7167"
+var pink    = "#ffad72"
+var purple  = "#8abccf"
+var text    = "#e1f7ef"
+var mid     = "#a2c4be"
+var dim     = "#80a5a0"
+var faint   = "#264642"
 
 var mono    = "Maple Mono NF"
 var ops     = "http://127.0.0.1:47433"

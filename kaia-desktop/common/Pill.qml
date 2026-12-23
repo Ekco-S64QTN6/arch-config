@@ -11,10 +11,10 @@ Rectangle {
     property bool pulse: false
     implicitWidth: row.implicitWidth + 24
     implicitHeight: 26
-    radius: height / 2
+    radius: 2
     // Glass under the tint, so a pill reads on a bright wallpaper too.
     color: Qt.rgba(T.panel.r, T.panel.g, T.panel.b, 0.7)
-    border { width: 1; color: Qt.rgba(tint.r, tint.g, tint.b, 0.75) }
+    border { width: 1; color: Qt.rgba(tint.r, tint.g, tint.b, 0.38) }
     Rectangle { anchors.fill: parent; radius: parent.radius; color: Qt.rgba(pill.tint.r, pill.tint.g, pill.tint.b, 0.10) }
 
     Row {
@@ -29,7 +29,7 @@ Rectangle {
         }
         Rectangle {
             visible: pill.dot
-            width: 8; height: 8; radius: 4
+            width: 6; height: 6; radius: 1
             color: pill.tint
             anchors.verticalCenter: parent.verticalCenter
             SequentialAnimation on opacity {

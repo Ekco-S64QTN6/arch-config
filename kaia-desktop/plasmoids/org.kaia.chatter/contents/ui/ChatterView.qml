@@ -42,16 +42,17 @@ Item {
     KaiaPanel {
         glass: chat.glass
         anchors.fill: parent
-        title: "System Chatter"
+        channel: "05"
+        title: "Event log"
         subtitle: chat.opsUp ? "logs/kaiacord.log" : "KAIA // OPS unreachable"
-        accent: T.pink
+        accent: T.green
 
         header: [
             Text {
                 text: chat.minLevel === "DEBUG" ? "ALL" : "INFO+"
                 color: T.pink
                 opacity: lvlMouse.containsMouse ? 1 : 0.7
-                font { family: T.mono; pixelSize: 11; letterSpacing: 1 }
+                font { family: T.mono; pixelSize: 12; letterSpacing: 1 }
                 MouseArea {
                     id: lvlMouse
                     anchors.fill: parent; anchors.margins: -6
@@ -76,16 +77,16 @@ Item {
                 spacing: 10
                 Text {
                     Layout.alignment: Qt.AlignTop
-                    text: "[" + T.clock(model.ts) + "]"
+                    text: T.clock(model.ts)
                     color: T.dim
-                    font { family: T.mono; pixelSize: 11 }
+                    font { family: T.mono; pixelSize: 12 }
                 }
                 Text {
                     Layout.alignment: Qt.AlignTop
-                    Layout.preferredWidth: 58
+                    Layout.preferredWidth: 66
                     text: model.level
                     color: T.levelColor(model.level)
-                    font { family: T.mono; pixelSize: 11; letterSpacing: 0.5 }
+                    font { family: T.mono; pixelSize: 12; letterSpacing: 0.5 }
                 }
                 Text {
                     Layout.fillWidth: true
@@ -95,9 +96,17 @@ Item {
                     wrapMode: Text.Wrap
                     maximumLineCount: 3
                     elide: Text.ElideRight
-                    font { family: T.mono; pixelSize: 11 }
+                    font { family: T.mono; pixelSize: 12 }
                 }
             }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            visible: lines.count === 0
+            text: chat.opsUp ? "Waiting for events" : "Waiting for Kaia Ops"
+            color: T.dim
+            font { family: T.mono; pixelSize: 13; letterSpacing: 1 }
         }
 
         // Scrolled back: a way home.

@@ -17,10 +17,10 @@ Item {
             Rectangle {
                 width: (meter.width - (meter.segments - 1) * 2) / meter.segments
                 height: meter.height
-                radius: 1
+                radius: 0
                 readonly property bool lit: (index + 0.5) / meter.segments <= meter.value
                 color: lit ? meter.tint : T.faint
-                opacity: lit ? 0.95 : 0.55
+                opacity: lit ? 0.62 + 0.38 * (index + 1) / meter.segments : 0.55
                 Behavior on color { ColorAnimation { duration: 250 } }
             }
         }

@@ -1,5 +1,42 @@
 # kaia-desktop
 
+## Desktop profiles on Ekco’s machine
+
+Run `~/rice.sh` in a terminal to choose the desktop and login movie together.
+Use `~/rice.sh astra` or `~/rice.sh claude` to skip the menu. Selecting a profile
+reloads Plasma and the running Cava overlay when the session bus is available.
+Existing terminals keep their colours until reopened. IRC stays connected.
+The profile persists across logins.
+
+- `~/rice.sh status` shows the selection.
+- `~/rice.sh preview astra` and `~/rice.sh preview claude` play a windowed preview.
+- `kaia-intro` plays the selected movie across the two monitors. Press Escape
+  or click to leave. The original cracktro stays available via `kaia-intro cracktro`.
+
+Astra uses numbered panels, a live spectrum when no media player reports a
+track, and a pair of city wallpapers. Its 18-second movie ends on those
+wallpapers. The score is a local excerpt of Massive Attack’s *Angel* starting
+at 6.50 seconds. Keep the scored movie local.
+
+The switcher uses the existing wallpaper and movie paths so the KWin rules,
+panel positions and login unit stay untouched. Both profiles and their file
+checksums live in `~/.local/share/kaia-desktop/rice/`. The `claude/` tree
+contains the original installed files including the original rig. The
+`backup/` tree holds the source, layout, wallpapers and launch configuration
+from before the change. The switcher saves unrecognised local edits under
+`local-edits-*` before replacing them.
+
+### Rebuilding Astra
+
+From `kaia-desktop/`, run `./astra/stage.sh` then `~/rice.sh astra` after
+editing the desktop sources or the shared rig in Kaiacord. To regenerate the
+movie and wallpapers, run `./astra/render.sh` before staging. This requires
+g++, OpenMP, pkg-config, Cairo, libwebp, ffmpeg and the local recording.
+The files under `intro/` still render the original movies. The profile
+switcher is independent of the general desktop installer.
+
+## Layout and services
+
 The KDE Plasma desktop in Kaia's colours, in place of the four-terminal grid
 (btop, the bot's curses dashboard, cava, a spare shell).
 
@@ -15,7 +52,8 @@ On the left monitor, **NOW PLAYING** (any media player, with controls) sits
 between TELEMETRY and CHATTER. The two columns mirror each other: CORE's codec
 and TELEMETRY share their top and bottom edges, STATE and NOW PLAYING start
 level, ART and CHATTER end level, all 16 px from the screen's edges. Her
-status and uptime are in STATE's title bar; her strongest need is marked ▸.
+status and uptime are in STATE's title bar; her four needs read full when they are
+met, and the one she is lowest on is marked ▸.
 Terminals and Dolphin open in the gap between the columns (x 544–1328, y
 16–1024) with no titlebar: the KWin rules `kaia-terminal` (kitty),
 `kaia-files` (Dolphin) and `kaia-drop` (the drop-down).
@@ -137,7 +175,7 @@ installer only ever starts it. The frame's place is in both `layout.js` and
 `bin/kaia-irc`: move one, move the other. irssi uses `kaia.theme` (installed in
 `~/.irssi`); the colours come from kitty's `kaia.conf`.
 
-## The intro
+## The original Claude intro
 
 **KAIA // INTRO** plays across both monitors when you log in: thirty seconds
 of pixel art with a chiptune, all drawn and synthesised by `intro/render.py`.

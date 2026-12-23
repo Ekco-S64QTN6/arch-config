@@ -9,7 +9,7 @@ WallpaperItem {
     id: root
     readonly property string image: String(root.configuration.Image || "")
 
-    Rectangle { anchors.fill: parent; color: "#04060c" }
+    Rectangle { anchors.fill: parent; color: "#02090a" }
 
     Image {
         anchors.fill: parent
