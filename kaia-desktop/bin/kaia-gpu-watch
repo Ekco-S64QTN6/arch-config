@@ -7,30 +7,30 @@
 # just then stops drawing for good: the codec, TELEMETRY and every widget on
 # that monitor freeze. This waits for the errors to stop and for some memory
 # to come back, then restarts plasmashell (windows and apps stay open) and
-# says so. Run by kaia-gpu-watch.service.
+# says so. A desktop that comes back to a full card fails again, so that retry
+# waits for the room however long it takes. Run by kaia-gpu-watch.service.
 set -u
 QUIET_S=${KAIA_GPU_QUIET_S:-20}      # no new error for this long: the squeeze is over
 ROOM_MIB=${KAIA_GPU_ROOM_MIB:-400}   # free video memory the desktop needs to come back
-WAIT_S=600                           # how long to wait for that room before trying anyway
-GAP_S=300                            # at most one redraw this often
+WAIT_S=${KAIA_GPU_WAIT_S:-600}       # how long to wait for that room before trying anyway
+GAP_S=${KAIA_GPU_GAP_S:-300}         # at most one redraw this often
+STEP_S=${KAIA_GPU_STEP_S:-10}        # how often to look
 
 free_mib() { nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -n1 | tr -dc 0-9; }
 
 last=0
 while read -r _; do
     while read -r -t "$QUIET_S" _; do :; done          # the rest of this squeeze
+    again=$(( last > 0 && $(date +%s) - last < WAIT_S ))
+    (( again )) && echo "the redrawn desktop ran out of video memory too: trying again at ${ROOM_MIB} MiB free"
     f=
-    for (( waited = 0; waited < WAIT_S; waited += 10 )); do
+    for (( waited = 0; again || waited < WAIT_S; waited += STEP_S )); do
         f=$(free_mib)
-        (( ${f:-0} >= ROOM_MIB )) && break
-        sleep 10
+        (( ${f:-0} >= ROOM_MIB && $(date +%s) - last >= GAP_S )) && break
+        sleep "$STEP_S"
     done
     while read -r -t 0.1 _; do :; done                 # what came in meanwhile
     now=$(date +%s)
-    if (( now - last < GAP_S )); then
-        echo "the GPU ran out of video memory again within ${GAP_S}s: left alone"
-        continue
-    fi
     last=$now
     echo "the GPU ran out of video memory: redrawing the desktop (${f:-?} MiB free)"
     systemctl --user restart plasma-plasmashell

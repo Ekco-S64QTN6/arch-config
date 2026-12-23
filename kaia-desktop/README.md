@@ -320,7 +320,8 @@ good: the codec, TELEMETRY and every other widget there freeze, though the
 data behind them is fine. `kaia-gpu-watch.service` waits for those errors to
 stop and for 400 MiB to free up (up to 10 minutes), then restarts plasmashell
 (windows and apps stay open) and leaves a "Desktop redrawn" notification; at
-most once every 5 minutes. By hand: `systemctl --user restart plasma-plasmashell`.
+most once every 5 minutes. If the card was still full and the new desktop fails
+too, it tries again once there is room, however long that takes. By hand: `systemctl --user restart plasma-plasmashell`.
 
 ## Undo
 
