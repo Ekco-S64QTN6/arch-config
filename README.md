@@ -70,7 +70,7 @@ The backup drive is not in this list: the last one went back under warranty in D
 | `aur-guard.sh` | Audits installed AUR packages against the [aur-malware-check](https://github.com/lenucksi/aur-malware-check) IOC feed, the AUR RPC, and local PKGBUILDs. Runs weekly via timer. |
 | `drive-health.sh` | Reads the SMART attributes that actually predict failure. `smartctl -H` alone reports PASSED on drives with pending sectors. |
 | `backup-status.sh` (installed as `~/xbackup-status.sh`) | How stale is the backup? Reads a local stamp, so it works whether or not the backup drive is mounted. |
-| `backup_home.sh` | rsync the whole system, home and `~/github` included, to the backup drive; leaves out only what rebuilds (caches, venvs, games, training scratch). Says plainly when no backup was made. |
+| `backup_home.sh` | rsync the whole system, home and `~/github` included, to the backup drive; leaves out only what rebuilds (caches, venvs, games, training scratch). Kaia's dated copies on the same drive (`kaia-copies`) are left alone. Says plainly when no backup was made. |
 | `update-snapshot.sh` (installed as `~/xupdate-snapshot.sh`) | Records exact package versions before an upgrade; can generate the `pacman -U` rollback command afterwards. |
 | `update-manifest.sh` | Regenerates `docs/pkglist-*.txt` and `docs/PACKAGES.md` from the live system. Run after installing or removing packages. |
 | `update-system.sh` | System upgrade. Takes a snapshot first, trims the package cache with `paccache -rk2` rather than wiping it. |
