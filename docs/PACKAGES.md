@@ -1,11 +1,11 @@
 # Package Manifest
 
-Generated 2026-12-12 on Arch Linux, kernel 6.18.67-1-lts by `scripts/update-manifest.sh`.
+Generated 2026-12-21 on Arch Linux, kernel 6.18.68-2-lts by `scripts/update-manifest.sh`.
 
 Machine-readable lists live alongside this file:
 `pkglist-repo-explicit.txt`, `pkglist-aur-explicit.txt`, `pkglist-flatpak.txt`.
 
-## Repository packages (194 explicit)
+## Repository packages (197 explicit)
 
 ```bash
 sudo pacman -S --needed - < pkglist-repo-explicit.txt
@@ -17,7 +17,7 @@ sudo pacman -S --needed - < pkglist-repo-explicit.txt
 adobe-source-han-sans-jp-fonts adobe-source-han-serif-jp-fonts aircrack-ng 
 alsa-plugins alsa-utils amd-ucode arch-install-scripts arch-wiki-docs 
 arch-wiki-lite ark base base-devel bash-completion bat bluez-utils bpf bpytop 
-btop cava chromaprint chromium cmake cpupower cuda cudnn dkms dolphin 
+btop cava chromaprint chromium cmake cpupower cuda cudnn dkms dnsmasq dolphin 
 dosfstools efibootmgr electron39 elementary-icon-theme ethtool fastfetch 
 flameshot fluidsynth fzf gamemode git github-cli gparted gqrx grub 
 gst-plugin-pipewire gst-plugins-good hashcat hcxtools hdparm htop imagemagick 
@@ -28,23 +28,24 @@ lib32-ocl-icd lib32-sqlite lib32-vulkan-icd-loader libappimage libpulse
 libva-nvidia-driver linux linux-firmware linux-headers linux-lts 
 linux-lts-headers liquidctl lolcat mpv mpv-mpris mtr nano net-tools 
 networkmanager network-manager-applet nmap noto-fonts-cjk npm ntfs-3g 
-ntfsprogs nvidia-open-dkms nvidia-settings nvme-cli ollama ollama-cuda openal 
-openbsd-netcat os-prober pacman-contrib pandoc-cli perf pipewire 
-pipewire-alsa pipewire-pulse pipewire-session-manager plasma-meta 
+ntfsprogs nvidia-open-dkms nvidia-settings nvme-cli ollama ollama-cuda 
+openai-codex openal openbsd-netcat os-prober pacman-contrib pandoc-cli perf 
+pipewire pipewire-alsa pipewire-pulse pipewire-session-manager plasma-meta 
 plasma-workspace postgresql python-aiohttp python-bcc python-beautifulsoup4 
 python-dotenv python-maxminddb python-mutagen python-pip python-pipx 
 python-pydantic python-scapy python-sqlalchemy python-virtualenv 
-python-watchdog python-yara reflector rkhunter rsync rtl-sdr rust shellcheck 
-smartmontools snes9x soundfont-fluid speech-dispatcher sshfs starship steam 
-sysstat terminus-font traceroute tree turbostat ufw umu-launcher unzip uv vim 
-wget wine winetricks wireless-regdb wireless_tools wireplumber wireshark-cli 
-wireshark-qt xdg-utils xdotool xorg-bdftopcf xorg-docs xorg-fonts-100dpi 
-xorg-fonts-75dpi xorg-fonts-misc xorg-font-util xorg-iceauth xorg-mkfontscale 
-xorg-server-devel xorg-server-xvfb xorg-sessreg xorg-smproxy xorg-xbacklight 
-xorg-xcmsdb xorg-xcursorgen xorg-xdriinfo xorg-xhost xorg-xinit xorg-xinput 
-xorg-xkbevd xorg-xkbutils xorg-xkill xorg-xlsatoms xorg-xlsclients xorg-xpr 
-xorg-xrandr xorg-xrefresh xorg-xsetroot xorg-xvinfo xorg-xwd xorg-xwininfo 
-xorg-xwud xterm yt-dlp zram-generator 
+python-watchdog python-yara reflector rkhunter rpi-imager rsync rtl-sdr rust 
+shellcheck smartmontools snes9x soundfont-fluid speech-dispatcher sshfs 
+starship steam sysstat terminus-font traceroute tree turbostat ufw 
+umu-launcher unzip uv vim wget wine winetricks wireless-regdb wireless_tools 
+wireplumber wireshark-cli wireshark-qt xdg-utils xdotool xorg-bdftopcf 
+xorg-docs xorg-fonts-100dpi xorg-fonts-75dpi xorg-fonts-misc xorg-font-util 
+xorg-iceauth xorg-mkfontscale xorg-server-devel xorg-server-xvfb xorg-sessreg 
+xorg-smproxy xorg-xbacklight xorg-xcmsdb xorg-xcursorgen xorg-xdriinfo 
+xorg-xhost xorg-xinit xorg-xinput xorg-xkbevd xorg-xkbutils xorg-xkill 
+xorg-xlsatoms xorg-xlsclients xorg-xpr xorg-xrandr xorg-xrefresh 
+xorg-xsetroot xorg-xvinfo xorg-xwd xorg-xwininfo xorg-xwud xterm yt-dlp 
+zram-generator 
 ```
 </details>
 

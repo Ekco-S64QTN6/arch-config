@@ -38,7 +38,10 @@ EOF
 check_mount() {
   local path="$1"
   local name="$2"
-  if ! mountpoint -q "$path" 2>/dev/null; then
+  # The automount point is always there, drive or no drive: open it, then look
+  # for a real filesystem on it.
+  ls "$path" &>/dev/null
+  if ! findmnt -rno FSTYPE "$path" 2>/dev/null | grep -qvx autofs; then
     echo -e "${RED}[ERROR]${NC} $name is not mounted at $path. Skipping."
     return 1
   fi
@@ -54,15 +57,15 @@ show_welcome_message
 # ============================================================
 
 # ============================================================
-# PART B — OS BACKUP → sdb2 (old Arch fallback drive)
+# PART B — OS BACKUP → the USB drive labelled "Backup Linux"
 # Full system clone kept in sync with NVMe primary
 # ============================================================
 echo -e "\n${CYAN}═══════════════════════════════════════${NC}"
-echo -e "${CYAN}  PART B: NVMe OS → sdb2 Fallback Sync${NC}"
+echo -e "${CYAN}  PART B: NVMe OS → Backup Linux drive${NC}"
 echo -e "${CYAN}═══════════════════════════════════════${NC}\n"
 
-if check_mount "$SDB2" "sdb2 fallback drive"; then
-  echo -e "${YELLOW}Syncing OS to sdb2 fallback...${NC}"
+if check_mount "$SDB2" "The backup drive"; then
+  echo -e "${YELLOW}Syncing OS to the backup drive...${NC}"
   sudo rsync -aAXHv --progress --delete-after \
     --exclude=/dev \
     --exclude=/proc \
@@ -90,7 +93,7 @@ if check_mount "$SDB2" "sdb2 fallback drive"; then
 
   if [ "$rsync_rc" -eq 0 ] || [ "$rsync_rc" -eq 24 ]; then
     # 24 = "some source files vanished during transfer", normal on a live system.
-    echo -e "${GREEN}✓ OS backup to sdb2 done${NC}\n"
+    echo -e "${GREEN}✓ OS backup done${NC}\n"
     # Record the run LOCALLY, not on the backup drive. The drive is udisks-mounted
     # on demand, so a stamp written only over there is unreadable whenever it is
     # unmounted -- which is most of the time. backup-status.sh reads this.
@@ -100,7 +103,7 @@ if check_mount "$SDB2" "sdb2 fallback drive"; then
     echo -e "${RED}✗ rsync exited $rsync_rc — backup INCOMPLETE, not recording a success${NC}\n"
   fi
 else
-  echo -e "${RED}sdb2 not available. Skipping Part B.${NC}"
+  echo -e "${RED}Backup drive not available. Skipping Part B.${NC}"
   rsync_rc=1
 fi
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # ============================================================
 # BACKUP STATUS
-# How stale is the sdb2 backup? backup_home.sh is run by hand,
+# How stale is the OS backup? backup_home.sh is run by hand,
 # so without this there is no signal at all.
 #
 # Reads a LOCAL stamp written by backup_home.sh Part B. The
@@ -58,7 +58,7 @@ show_welcome_message
 say() { [ "$QUIET" -eq 1 ] || echo -e "$@"; }
 
 say "${CYAN}═══════════════════════════════════════${NC}"
-say "${CYAN}  sdb2 OS backup (backup_home.sh Part B)${NC}"
+say "${CYAN}  OS backup (backup_home.sh Part B)${NC}"
 say "${CYAN}═══════════════════════════════════════${NC}\n"
 
 rc=0

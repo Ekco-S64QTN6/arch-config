@@ -24,6 +24,7 @@ cpupower
 cuda
 cudnn
 dkms
+dnsmasq
 dolphin
 dosfstools
 efibootmgr
@@ -97,6 +98,7 @@ nvidia-settings
 nvme-cli
 ollama
 ollama-cuda
+openai-codex
 openal
 openbsd-netcat
 os-prober
@@ -126,6 +128,7 @@ python-watchdog
 python-yara
 reflector
 rkhunter
+rpi-imager
 rsync
 rtl-sdr
 rust
