@@ -195,16 +195,16 @@ install_services() {
         install -m 0644 "$f" "$UNITS/$(basename "$f")"
     done
     systemctl --user daemon-reload
-    systemctl --user enable kaia-ops.service kaia-cava.service kaia-irc.service kaia-gpu-watch.service >/dev/null 2>&1
+    systemctl --user enable kaia-ops.service kaia-cava.service kaia-irc.service kaia-gpu-watch.service kaia-webcam-watch.service >/dev/null 2>&1
     # An OPS already answering (started by hand) keeps the port; the service
     # takes over at the next login.
     if ! curl -s -m 2 http://127.0.0.1:47433/api/ping >/dev/null; then
         systemctl --user start kaia-ops.service
     fi
-    systemctl --user restart kaia-cava.service kaia-gpu-watch.service
+    systemctl --user restart kaia-cava.service kaia-gpu-watch.service kaia-webcam-watch.service
     # Started, never restarted: a restart would drop irssi off every network.
     systemctl --user start kaia-irc.service
-    say "services: kaiacord (start with kaia-bot), kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch"
+    say "services: kaiacord (start with kaia-bot), kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch, kaia-webcam-watch"
 }
 
 install_apps() {

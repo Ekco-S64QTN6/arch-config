@@ -335,6 +335,7 @@ too, it tries again once there is room, however long that takes. By hand: `syste
   folder over `~/.local/share/applications/mpv.desktop` (it runs `mpv-single`),
   then `kbuildsycoca6`.
 - GPU watch: `systemctl --user disable --now kaia-gpu-watch`.
+- Webcam watch: `systemctl --user disable --now kaia-webcam-watch`.
 - Intro: `systemctl --user disable kaia-intro`; the splash screen back in System
   Settings → Colours & Themes → Splash Screen.
 - IRC: `systemctl --user disable --now kaia-irc`; irssi's own colours: `/set theme default`.
@@ -352,13 +353,14 @@ config/        every widget's Configure → Look page (its glass), copied in at 
 codec/         CORE's codec page (the animator and renderer are copied in from Kaiacord)
 portrait/      the codec's face (KaiaBooth's portraits/t2) and its landmarks
 overlay/       kaia-cava.py, cava.conf, overlay.conf
-systemd/       kaiacord, kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch, kaia-intro, kaia-maze user services
+systemd/       kaiacord, kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch, kaia-webcam-watch, kaia-intro, kaia-maze user services
 bin/kaia-bot   start/stop/restart without ever running two
 bin/kaia-irc   irssi in the right monitor's IRC frame
 bin/kaia-sysinfo  top / systems / weather, as JSON, for the right monitor's widgets
 bin/kaia-drop  Meta+Return: show or hide the drop-down kitty
 bin/kaia-ops-window  ⌁ OPS: KAIA // OPS in its own window, or forward if open
 bin/kaia-gpu-watch  redraw the desktop after the GPU runs out of video memory
+bin/kaia-webcam-watch  reopen the webcam in OBS when its picture freezes
 bin/kaia-play  opening media: music in the background (NOW PLAYING), videos in mpv's window
 bin/kaia-intro  play KAIA // INTRO, or the cracktro (the login service runs it with --login)
 bin/kaia-maze  run KAIA // MAZE now, or watch for idle and run it then (--watch)
@@ -385,3 +387,7 @@ top-left rails and the EKCO // EVERQUEST plate), `webcam-frame.png` and `preview
   it show through.
 - `stream/obs.py` drives OBS over its websocket (Tools → WebSocket Server Settings; the password
   is read from OBS's config). After re-rendering, reset an image source's file to make OBS reload it.
+- The webcam sometimes restarts itself: it drops off USB for a moment, OBS opens it again before it
+  is ready, and the picture freezes. `kaia-webcam-watch.service` sees the "select timed out" lines in
+  OBS's log and has OBS close and reopen the camera, a few seconds in all; the stream carries on. What
+  it did: `journalctl --user -u kaia-webcam-watch`. Tests: `tests/test_webcam_watch.py`.

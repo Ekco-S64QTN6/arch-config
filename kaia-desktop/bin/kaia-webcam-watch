@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""kaia-webcam-watch: bring a frozen webcam back in OBS.
+
+The webcam sometimes restarts itself: it leaves USB for a moment and returns. OBS
+opens it again at once, before it is ready, and then waits for pictures that never
+come. OBS logs "select timed out" several times a second while that lasts. This
+reads OBS's log and, when the timeouts keep coming, has OBS let go of the camera,
+gives it a moment and opens it again with the same settings. Nothing else in OBS is
+touched, and a stream carries on. Run by kaia-webcam-watch.service with Kaiacord's
+Python (stream/obs.py needs aiohttp)."""
+import asyncio, json, re, signal, subprocess, sys, time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "stream"))
+import obs
+
+LOGS = Path.home() / ".var/app/com.obsproject.Studio/config/obs-studio/logs"
+PENDING = Path.home() / ".cache/kaia-desktop/webcam-watch.json"   # an input that has been let go of
+NOWHERE = "/dev/null"           # OBS closes the camera when pointed here
+STUCK = 8                       # timeouts in a row; a healthy start logs one or two
+STEP_S = 0.5                    # how often to read the log
+QUIET_S = 1.0                   # no timeout for this long: pictures are coming
+WELL_S = 20                     # and for this long: the next freeze is a new one
+WAITS_S = (1, 4, 8, 15)         # how long the camera is left alone, try by try
+GIVE_UP_S = 60                  # after those, one try this often
+
+LINE = re.compile(r"v4l2-input: (?:(/dev/\S+): select timed out|Start capture from (/dev/\S+))")
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def ask(*requests):
+    """OBS's replies, or None when it is closed or not answering."""
+    try:
+        replies = asyncio.run(asyncio.wait_for(obs.main([list(r) for r in requests]), 8))
+    except Exception as e:
+        say(f"OBS did not answer: {type(e).__name__}: {e}")
+        return None
+    return [r["data"] or {} if r["ok"] else None for r in replies]
+
+
+def point(name, device):
+    got = ask(("SetInputSettings", {"inputName": name, "inputSettings": {"device_id": device}, "overlay": True}))
+    return bool(got) and got[0] is not None
+
+
+def cameras():
+    """{input name: device} of every V4L2 camera in OBS, or None when it cannot be asked."""
+    got = ask(("GetInputList", {"inputKind": "v4l2_input"}))
+    if not got or got[0] is None:
+        return None
+    names = [i["inputName"] for i in got[0]["inputs"]]
+    settings = ask(*[("GetInputSettings", {"inputName": n}) for n in names]) if names else []
+    if settings is None:
+        return None
+    return {n: s["inputSettings"].get("device_id") for n, s in zip(names, settings) if s is not None}
+
+
+def moving(device):
+    """Whether two looks at the camera, a second apart, differ. The pictures are not kept."""
+    name = next((n for n, d in (cameras() or {}).items() if d == device), None)
+    look = ("GetSourceScreenshot", {"sourceName": name, "imageFormat": "png", "imageWidth": 160})
+    first = name and ask(look)
+    time.sleep(1)
+    second = first and ask(look)
+    return bool(second and first[0] and second[0] and first[0] != second[0])
+
+
+def restore():
+    """Give back a camera that was let go of. True when none is left waiting."""
+    try:
+        name, device = json.loads(PENDING.read_text())
+    except FileNotFoundError:
+        return True
+    except (ValueError, TypeError):
+        PENDING.unlink()
+        return True
+    now = cameras()
+    if now is None:
+        return False
+    # Pointed elsewhere, or deleted, since: that was the owner's doing.
+    if now.get(name) == NOWHERE and not point(name, device):
+        return False
+    PENDING.unlink(missing_ok=True)
+    return True
+
+
+def reopen(device, wait):
+    """Close and open `device` in OBS. True when OBS was told both."""
+    name = next((n for n, d in (cameras() or {}).items() if d == device), None)
+    if name is None:
+        say(f"no camera in OBS uses {device}")
+        return False
+    PENDING.parent.mkdir(parents=True, exist_ok=True)
+    PENDING.write_text(json.dumps([name, device]))
+    try:
+        if point(name, NOWHERE):
+            time.sleep(wait)
+    finally:
+        done = restore()
+    return done
+
+
+class Log:
+    """What OBS has added to its newest log since the last look."""
+
+    def __init__(self, folder):
+        self.folder, self.path, self.at = folder, None, 0
+        self.path = self.newest()
+        if self.path:
+            self.at = self.path.stat().st_size
+
+    def newest(self):
+        return max(self.folder.glob("*.txt"), key=lambda p: p.stat().st_mtime, default=None)
+
+    def new(self):
+        path = self.newest()
+        if path is None:
+            return ""
+        if path != self.path:
+            self.path, self.at = path, 0
+        with open(path, "rb") as f:
+            f.seek(self.at)
+            text = f.read()
+        text = text[:text.rfind(b"\n") + 1]      # a line still being written waits
+        self.at += len(text)
+        return text.decode("utf-8", "replace")
+
+
+class Watch:
+    def __init__(self, log, clock=time.monotonic):
+        self.log, self.clock = log, clock
+        self.count, self.device, self.seen = 0, None, clock()
+        self.tries, self.next_try = 0, 0.0
+
+    def step(self):
+        now = self.clock()
+        for timed_out, started in LINE.findall(self.log.new()):
+            if started or timed_out != self.device:
+                self.count = 0
+            if timed_out:
+                self.count, self.device, self.seen = self.count + 1, timed_out, now
+        if now - self.seen >= QUIET_S:
+            self.count = 0
+        if self.tries and now - self.seen >= WELL_S:
+            say(f"{self.device}: {'the picture is moving again' if moving(self.device) else 'no more timeouts, but no moving picture seen'}")
+            self.tries, self.next_try = 0, 0.0
+        if self.count >= STUCK and now >= self.next_try:
+            self.fix()
+
+    def fix(self):
+        wait = WAITS_S[min(self.tries, len(WAITS_S) - 1)]
+        self.tries += 1
+        say(f"{self.device} is stuck: opening it again after {wait} s (try {self.tries})")
+        reopen(self.device, wait)
+        self.count, self.seen = 0, self.clock()
+        if self.tries >= len(WAITS_S):
+            self.next_try = self.clock() + GIVE_UP_S
+        if self.tries == len(WAITS_S) + 1:
+            tell("The webcam is not coming back", "OBS has reopened it several times. Unplug it and plug it in again.")
+
+
+def tell(title, text):
+    say(f"{title}. {text}")
+    subprocess.run(["notify-send", "-a", "KAIA", "-i", "camera-web", title, text], check=False)
+
+
+def main():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # so a camera let go of is given back
+    watch, look = Watch(Log(LOGS)), 0.0
+    say("watching OBS's webcam")
+    while True:
+        if PENDING.exists() and time.monotonic() >= look:
+            look = time.monotonic() + 15
+            restore()
+        watch.step()
+        time.sleep(STEP_S)
+
+
+if __name__ == "__main__":
+    main()

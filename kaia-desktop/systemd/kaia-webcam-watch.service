@@ -1,0 +1,14 @@
+[Unit]
+Description=Kaia: bring a frozen webcam back in OBS
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/github/Kaiacord/venv/bin/python3 %h/.local/bin/kaia-webcam-watch
+Restart=always
+RestartSec=10
+Nice=5
+
+[Install]
+WantedBy=graphical-session.target
