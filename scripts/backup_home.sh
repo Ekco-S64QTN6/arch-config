@@ -74,6 +74,7 @@ if check_mount "$SDB2" "The backup drive"; then
     --exclude=/run \
     --exclude=/mnt \
     --exclude=/lost+found \
+    --exclude=/Archive \
     --exclude=/var/cache/pacman/pkg \
     --exclude="$HOME/.cache" \
     --exclude="$HOME/Games" \
@@ -93,6 +94,7 @@ if check_mount "$SDB2" "The backup drive"; then
   # git does not hold. Only what rebuilds (venvs, caches, training scratch) is left out.
   # kaia-copies exists only on the backup drive: Kaia's dated copies of her memory
   # (Kaiacord's backup.dir). Without its exclude, --delete would remove them.
+  # /Archive is the same: cold storage that is only on the backup drive.
 
   if [ "$rsync_rc" -eq 0 ] || [ "$rsync_rc" -eq 24 ]; then
     # 24 = "some source files vanished during transfer", normal on a live system.
