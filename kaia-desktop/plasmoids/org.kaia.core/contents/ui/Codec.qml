@@ -8,7 +8,7 @@ WebEngineView {
     id: view
     url: Qt.resolvedUrl("../codec/index.html")
     backgroundColor: "black"
-    enabled: false                  // nothing in it to click: the desktop keeps its clicks
+    enabled: false                  // CoreView handles taps without giving Chromium focus
     settings.localContentCanAccessFileUrls: true
     // kaia-cava's bars on ws://127.0.0.1:47434: she nods to the music.
     settings.localContentCanAccessRemoteUrls: true
@@ -19,6 +19,9 @@ WebEngineView {
 
     function send(js) { if (ready) runJavaScript("window.desk && " + js) }
     function push(s) { last = s; send("desk.state(" + JSON.stringify(s) + ")") }
+    function pointer(x, y, tap) {
+        send("desk.pointer(" + JSON.stringify(x) + "," + JSON.stringify(y) + "," + (tap ? "true" : "false") + ")")
+    }
     function speak(text) { send("desk.speak(" + JSON.stringify(text || "") + ")") }
     function react(kind) { send("desk.react(" + JSON.stringify(kind) + ")") }
     function event(kind, text) { send("desk.event(" + JSON.stringify(kind) + ", " + JSON.stringify(text || "") + ")") }

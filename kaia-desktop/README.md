@@ -136,10 +136,27 @@ that monitor's bottom edge; KWin's rule `kaia-cava` places it.
 
 ## The codec
 
-KAIA // CORE's portrait is her animated codec: the records booth's, KAIA//RX's
-and Kaiagotchi's animator, renderer and shaders (`$KAIACORD/assets/kaia-avatar/js`,
-copied in at build) running in a web view, on KaiaBooth's portrait t2
-(`portrait/`). `codec/desk.js` directs it from what she is doing:
+KAIA // CORE shares the avatar engine used by the records booth, KAIA//RX,
+the Kaia dashboard and Kaiagotchi. The build embeds T2 from `portrait/` and
+the other five faces from `$KAIACORD/assets/kaia-avatar/portraits/`.
+Hover over her panel and click the left or right half of the portrait selector
+in the lower right to cycle through T2, T1, T3, K28, K59 and K60. Plasma saves
+the selection for this widget. Changing faces keeps the current conversation
+and animation running.
+
+While linked, move the pointer inside the panel to catch her eye. Tap a cheek
+for a wink, her nose for a twitch, or her lips for a yawn. Three nose taps
+within 2.3 seconds invite a small visitor. Right-click the widget to pause or
+resume desktop reactions and taps. Normal idle motion and conversation continue.
+
+She glances toward newly opened windows, looks down when an app asks for
+attention, follows workspace changes and nods when the last window closes.
+She also notices sustained VRAM pressure and music starting. Cues have a
+cooldown and yield to conversation. Only the direction or event reaches the
+web view from the task manager. Pointer tracking is confined to the portrait.
+
+`codec/desk.js` directs the animation. Run `node tests/desk.test.cjs` to
+exercise simulated desktop events and tap targets on all six faces.
 
 - **Her mood** comes from her valence, arousal and social energy: content,
   happy, confident, curious, bored, sad, frustrated, angry, sleepy.
@@ -160,10 +177,11 @@ she is gone). Without QtWebEngine it falls back to the still portrait on QML
 rain. ⌁ OPS opens KAIA // OPS in its own window (`bin/kaia-ops-window`), or
 brings it forward.
 
-Another face: build it with Kaiagotchi's `tools/kaia_portrait` (crop, Swin2SR,
-BiRefNet matte, MediaPipe rig), put its `kaia_codec.webp` and `kaia_rig.json`
-in `portrait/`, run `./install.sh` and restart plasmashell
-(`systemctl --user restart plasma-plasmashell`).
+To replace T2 with a custom portrait, use Kaiagotchi's `tools/kaia_portrait`
+and put its `kaia_codec.webp` and `kaia_rig.json` in `portrait/`. The optional
+`nose_R` and `nose_L` points sit on the nasal wings in normalized image
+coordinates. The renderer estimates them for older rigs. Rebuild Astra as
+described above.
 
 ## IRC
 
@@ -322,6 +340,10 @@ stop and for 400 MiB to free up (up to 10 minutes), then restarts plasmashell
 (windows and apps stay open) and leaves a "Desktop redrawn" notification; at
 most once every 5 minutes. If the card was still full and the new desktop fails
 too, it tries again once there is room, however long that takes. By hand: `systemctl --user restart plasma-plasmashell`.
+
+CORE also looks at its own view: if it is black, her still portrait covers it
+while the view is rebuilt. `journalctl --user -t plasmashell -g "KAIA // CORE"`
+says whether she shows.
 
 ## Undo
 

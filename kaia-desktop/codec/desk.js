@@ -4,8 +4,9 @@
  * from Kaiacord at build), and directed here by what she is doing.
  *
  * The widget drives it through window.desk:
- *   desk.state({ link, set, presence, valence, arousal, energy })   every poll
- *   desk.event(kind, text)   something she did, read from her log:
+ *   desk.state({ link, set, presence, valence, arousal, energy, vram, portrait, reactions })
+ *   desk.pointer(x, y, tap)   normalized panel coordinates
+ *   desk.event(kind, text)   desktop cues (DESKTOP) or something from her log
  *     heard      a message for her           she looks toward the chat
  *     think      a reply is being written    eyes up and aside, the reticle turns
  *     said       a line she sent             she speaks it (its text, or a murmur)
@@ -119,9 +120,13 @@
     ['tilt', () => 1.1, (d) => d.steps([[{ roll: pick([-1, 1]) * 0.075, browRaise: 0.16, wide: 0.12 }, 3.2]])],
     ['ponder', (c) => (c.flavor === 'thinking' ? 3 : 1), (d) => d.steps([[{ browAsym: 0.3, smileAsym: -0.15, browRaise: 0.12 }, 3.6, 'aside']])],
     ['slow blink', (c) => (c.v > 0.15 ? 1.3 : 0.4), (d) => d.steps([[{ lid: 0.8, smile: 0.14 }, 0.9, 'you'], [{ smile: 0.1 }, 0.8, 'you']])],
-    ['yawn', (c) => (c.night ? 2.2 : c.e < 0.3 || c.mood === 'sleepy' ? 1.2 : 0.12), (d) => d.steps([
-      [{ mouthOpen: 0.68, lid: 0.65, pitch: -0.14, browRaise: 0.25 }, 1.4],
-      [{ mouthOpen: 0.04, lid: 0.32 }, 0.9],
+    ['yawn', (c) => (c.night ? 2.2 : c.e < 0.3 || c.mood === 'sleepy' ? 1.2 : 0.12), (d) => d.codec.react('yawn')],
+    ['nose twitch', () => 0.87, (d) => d.codec.react('twitch')],
+    ['wink', (c) => c.v > 0.15 ? 0.36 : 0.06, (d) => d.codec.react('wink')],
+    ['catch the beat', (c) => c.music ? 1.5 : 0, (d) => d.codec.react('nod')],
+    ['double take', () => 0.52, (d) => d.steps([
+      [{}, .46, 'telemetry'], [{}, .35, 'you'],
+      [{ browAsym: .29, roll: .047, smileAsym: .21 }, 1.7, 'telemetry'],
     ])],
     ['sigh', (c) => (c.v < -0.1 || c.flavor === 'calm' ? 1.2 : 0.25), (d) => d.steps([
       [{ pitch: -0.08, lid: 0.12, mouthOpen: 0.1 }, 0.9],
@@ -133,6 +138,16 @@
     ['into it', (c) => (c.music ? 3 : 0), (d) => d.steps([[{ lid: 0.38, smile: 0.25, roll: pick([-1, 1]) * 0.05 }, 4]])],
   ];
 
+  const DESKTOP = {
+    window:    { wait: 24, spot: 'gap', pose: { wide: .23, browRaise: .21, yaw: .16 } },
+    clear:     { wait: 32, spot: 'you', gesture: 'nod' },
+    attention: { wait: 24, spot: 'below', pose: { browAsym: .33, reticle: .48, pitch: .12 } },
+    hot:       { wait: 120, spot: 'telemetry', pose: { squint: .42, browInner: -.25, roll: .04 } },
+    music:     { wait: 55, spot: 'playing', gesture: 'nod', pose: { smile: .19 } },
+    left:      { wait: 12, gaze: -.83, pose: { yaw: -.28, roll: -.036 } },
+    right:     { wait: 12, gaze: .83, pose: { yaw: .28, roll: .036 } },
+  };
+
   class Director {
     constructor(codec) {
       this.codec = codec;
@@ -142,7 +157,7 @@
       this.act = null;              // the event in charge: { kind, rank, mood, until }
       this.lastError = -1e9;
       this.idleAt = rand(4, 8);
-      this.queue = [];              // an idle bit's steps: [offsets, seconds, spot?]
+      this.queue = [];              // [offsets, seconds, spot?, gesture?]
       this.stepUntil = 0;
       this.layers = { feel: {}, night: {}, music: {}, pose: {} };
       this.soundAt = -1e9;
@@ -152,6 +167,11 @@
       this.beats = 0;
       this.log = [];                // the last things it did, for anyone looking (desk.director)
       this.hourCheck = -1e9;
+      this.quietUntil = 0;
+      this.cooldown = {};
+      this.boops = [];
+      this.hotPolls = 0;
+      this.nextTap = 0;
     }
 
     note(what) {
@@ -166,7 +186,7 @@
       const s = this.s;
       return {
         v: s.valence ?? 0, a: s.arousal ?? 0.5, e: s.energy ?? 0.5,
-        mood: feeling(s), flavor: flavor(s.presence), night: this.night, music: this.music,
+        mood: feeling(s), flavor: flavor(s.presence), night: this.night, music: this.music && s.reactions !== false,
       };
     }
 
@@ -175,7 +195,17 @@
       if (linked !== !!this.s.link) this.note(linked ? 'link up' : 'link down');
       this.s = s;
       this.codec.setLink(linked);
-      if (!linked) { this.act = null; this.queue = []; this.layers.pose = {}; }
+      if (!linked) {
+        this.act = null;
+        this.queue = [];
+        this.layers.pose = {};
+        this.stepUntil = 0;
+        this.a.look = null;
+      }
+      if (!linked || s.reactions === false) this.boops = [];
+      // A single VRAM spike is normal during model swaps.
+      this.hotPolls = linked && s.reactions !== false && s.vram >= .92 ? this.hotPolls + 1 : 0;
+      if (this.hotPolls === 4) this.desktop('hot');
       const v = s.valence ?? 0, a = s.arousal ?? 0.5, e = s.energy ?? 0.5;
       this.layers.feel = {
         smile: 0.3 * v, squint: 0.15 * Math.max(0, v), browInner: 0.25 * Math.max(0, -v),
@@ -186,7 +216,64 @@
       this.settleMood();
     }
 
+    desktop(kind) {
+      if (!this.s.link || this.s.reactions === false || this.t < this.quietUntil ||
+          this.t < (this.cooldown[kind] || 0) || this.act || this.a.gesture ||
+          this.queue.length || this.stepUntil || !this.a.speech.done) return;
+      const cue = DESKTOP[kind];
+      this.quietUntil = this.t + 7;
+      this.cooldown[kind] = this.t + cue.wait;
+      this.idleAt = Math.max(this.idleAt, this.t + 5);
+      if (cue.gaze) this.a.lookAt(cue.gaze, -.04, 1.15);
+      if (cue.gesture) this.codec.react(cue.gesture);
+      this.steps([[cue.pose || {}, 1.55, cue.spot]]);
+      this.note('desktop ' + kind);
+    }
+
+    // Hit-test in portrait UV, accounting for the canvas shape and her current
+    // head turn. The face hit areas move with each portrait's own landmarks.
+    pointer(x, y, tap) {
+      if (!this.s.link || this.s.reactions === false || this.act || !this.a.speech.done) return;
+      const r = this.codec.renderer;
+      if (!r || !r.rig) return;     // only her still portrait is up
+      const [left, top, w, h] = r._portRect(0);
+      const rig = r.rig, [nx, ny] = rig.nose_tip;
+      const f = rig.cheekL[0] - rig.cheekR[0];
+      const pose = this.pose;
+      const roll = pose?.roll || 0;
+      const px = (x-left)/w - (pose?.yaw || 0)*.052*f + roll*(ny-rig.chin[1]-.4*(rig.chin[1]-rig.forehead[1]))/r.aspect;
+      const py = (y-top)/h - (pose?.pitch || 0)*.045*f + (pose?.breath || 0)*.011*f;
+      if (!tap) {
+        if (!this.a.gesture && !this.stepUntil && !this.queue.length && this.t >= this.nextTap) {
+          this.a.lookAt((px-nx)*1.75, (py-ny+.085)*1.45, .85);
+          this.quietUntil = Math.max(this.quietUntil, this.t + 1.2);
+        }
+        return;
+      }
+      const near = ([u,v], a,b) => ((px-u)/(f*a))**2 + ((py-v)/(f*b))**2 < 1;
+      if (near(rig.nose_tip, .138, .115)) {
+        this.boops = this.boops.filter(t => this.t-t < 2.3);
+        this.boops.push(this.t);
+        if (this.boops.length === 3) {
+          this.boops = [];
+          this.codec.visitor();
+          this.flash({ glow: .62, conduitFlash: 1.3 }, 1.6);
+          this.steps([[{ browRaise: .32, roll: .046 }, 1.1, 'chatter'],
+                      [{ smile: .42, squint: .23 }, 2.6, 'you', 'wink']]);
+          this.note('guest');
+        } else this.codec.react('twitch');
+      } else if (this.t >= this.nextTap && near(rig.lip_upper_in, .19, .10)) {
+        this.codec.react('yawn');
+      } else if (this.t >= this.nextTap && near(rig.nose_tip, .51, .60)) {
+        this.codec.react('wink');
+      } else return;
+      this.nextTap = this.t + 1.1;
+      this.quietUntil = this.t + 6;
+      this.idleAt = Math.max(this.idleAt, this.quietUntil);
+    }
+
     event(kind, text) {
+      if (Object.hasOwn(DESKTOP, kind)) return this.desktop(kind);
       const E = EVENTS[kind];
       if (!E) { this.codec.react(kind); return; }
       if (!this.s.link) return;
@@ -199,6 +286,9 @@
         this.note(kind + ' (under ' + this.act.kind + ')');
         return;
       }
+      this.a.relaxGesture();
+      this.a.look = null;
+      this.boops = [];
       let dur = E.dur;
       if (kind === 'said') {
         const line = String(text || '') || murmur();
@@ -211,7 +301,7 @@
       this.layers.pose = kind === 'said' ? { browRaise: 0.1 } : {};
       this.retarget();
       if (E.look) this.look(E.look, dur);
-      this.idleAt = Math.max(this.idleAt, this.act.until + rand(3, 8));
+      this.idleAt = this.act.until + rand(3, 8);
       this.note(kind + (text ? ': ' + String(text).slice(0, 40) : ''));
       this.settleMood();
     }
@@ -259,7 +349,7 @@
         this.layers.night = this.night ? { lid: 0.1, glow: -0.15 } : {};
         this.retarget();
       }
-      const music = this.music && this.s.link ? { smile: 0.08, lid: 0.05 } : {};
+      const music = this.music && this.s.link && this.s.reactions !== false ? { smile: 0.08, lid: 0.05 } : {};
       if (!!music.smile !== !!this.layers.music.smile) { this.layers.music = music; this.retarget(); }
 
       if (!this.s.link) return;
@@ -273,10 +363,11 @@
 
       // An idle bit under way: its next step when this one is held long enough.
       if (this.queue.length && this.t >= this.stepUntil) {
-        const [pose, hold, spot] = this.queue.shift();
+        const [pose, hold, spot, gesture] = this.queue.shift();
         this.layers.pose = pose;
         this.retarget();
         if (spot) this.look(spot, hold);
+        if (gesture) this.codec.react(gesture);
         this.stepUntil = this.t + hold;
       } else if (!this.queue.length && this.stepUntil && this.t >= this.stepUntil) {
         this.stepUntil = 0;
@@ -285,7 +376,7 @@
       }
 
       // Time for another: a weighted choice of what suits her now.
-      if (!this.act && !this.queue.length && !this.stepUntil && this.t >= this.idleAt) {
+      if (!this.act && !this.a.gesture && !this.queue.length && !this.stepUntil && this.t >= this.idleAt) {
         const c = this.context();
         const ws = IDLE.map(([, w]) => Math.max(0, w(c)));
         let r = Math.random() * ws.reduce((x, y) => x + y, 0);
@@ -300,18 +391,23 @@
 
     // A frame of cava's bars (a byte a bar, lows first): she nods on the beat.
     hear(u, n) {
+      n = Math.min(n, u.length);
+      if (!(n >= 3)) return;
       const k = Math.max(3, Math.round(n * 0.08));
       let bass = 0, all = 0;
       for (let i = 0; i < k; i++) bass += u[i];
       for (let i = 0; i < n; i++) all += u[i];
       bass /= k * 255;
       all /= n * 255;
-      if (all > 0.03) this.soundAt = this.t;
+      if (all > 0.03) {
+        if (this.t - this.soundAt > 8) this.desktop('music');
+        this.soundAt = this.t;
+      }
       const rising = bass > this.bassLast;
       this.bassLast = bass;
       const onset = bass > 0.2 && bass > this.bassAvg * 1.25 && rising && this.t - this.beatAt > 0.28;
       this.bassAvg = this.bassAvg * 0.96 + bass * 0.04;
-      if (!onset || !this.s.link) return;
+      if (!onset || !this.s.link || this.s.reactions === false) return;
       this.beatAt = this.t;
       const s = clamp((bass - this.bassAvg) * 4, 0.2, 1);
       const k2 = this.act && this.act.kind === 'think' ? 0.4 : 1;
@@ -320,6 +416,9 @@
       this.flash({ glow: 0.22 * s, conduitFlash: 0.35 * s }, 0.35);
     }
   }
+
+  // The same director can be exercised without a browser or Plasma session.
+  if (typeof module !== 'undefined' && module.exports) { module.exports = Director; return; }
 
   // Software GL can be costly. Keep idle cheap and sample blinks and speech more often.
   function softwareGL() {
@@ -331,34 +430,134 @@
     } catch (_) { return false; }
   }
 
-  class DeskCodec extends KaiaCodec {
-    async _init() {
-      const img = new Image();
-      img.src = window.KAIA_PORTRAIT.image;
-      await Promise.all([img.decode(), document.fonts ? document.fonts.ready : null]);
+  // Stands in for the renderer while the graphics card has no room for her.
+  const NOT_DRAWN = { render() {}, resize() {} };
+  const CHECK_SEC = 3;
 
+  class DeskCodec extends KaiaCodec {
+    // Her animated canvas, on a fresh context. The model server takes most of the
+    // card, so this can fail, now or later; her still portrait covers for it.
+    draw() {
       const canvas = document.createElement('canvas');
       canvas.className = 'kaia-codec-canvas';
       this.container.appendChild(canvas);
       try {
-        this.renderer = new KaiaRenderer(canvas, { image: img, rig: window.KAIA_PORTRAIT.rig });
+        this.renderer = new KaiaRenderer(canvas, { image: this.image, rig: this.rig });
       } catch (err) {
-        console.warn('[desk] WebGL2 unavailable, showing her still:', err);
         canvas.remove();
-        img.className = 'kaia-codec-fallback';
-        this.container.appendChild(img);
+        this.drop('no canvas (' + (err && err.message || err) + ')');
         return;
       }
-      new ResizeObserver(() => this.renderer.resize()).observe(canvas);
+      this.canvas = canvas;
+      this.checkAt = performance.now() + CHECK_SEC * 1000;
+      this.dark = 0;
+      this.seen = false;
+      canvas.addEventListener('webglcontextlost', () => {
+        if (this.canvas === canvas) this.drop('the graphics card dropped her');
+      });
+      this.sizes.disconnect();
+      this.sizes.observe(canvas);
+      const still = this.container.querySelector('.kaia-codec-fallback');
+      if (still) still.remove();
+    }
+
+    still() {
+      const old = this.container.querySelector('.kaia-codec-fallback');
+      if (old && old !== this.image) old.remove();
+      this.image.className = 'kaia-codec-fallback';
+      this.container.appendChild(this.image);
+    }
+
+    // She isn't being drawn: show her still, let go of the canvas, try again.
+    drop(why) {
+      const gl = this.renderer && this.renderer.gl, canvas = this.canvas;
+      this.renderer = NOT_DRAWN;
+      this.canvas = null;
+      if (canvas) canvas.remove();
+      const ext = gl && !gl.isContextLost() && gl.getExtension('WEBGL_lose_context');
+      if (ext) ext.loseContext();
+      this.still();
+      this.wait = Math.min(60, (this.wait || 2.5) * 2);
+      console.warn('[desk] ' + why + ': her still portrait is up, next try in ' + this.wait + ' s');
+      setTimeout(() => this.draw(), this.wait * 1000);
+    }
+
+    // A page can't see the screen, and a card out of memory draws black without
+    // a word. So look at the pixels, right after a frame.
+    check() {
+      const now = performance.now();
+      if (!this.canvas || now < this.checkAt) return;
+      this.checkAt = now + CHECK_SEC * 1000;
+      const gl = this.renderer.gl;
+      if (gl.isContextLost()) return this.drop('the graphics card dropped her');
+      for (let e = gl.getError(), n = 0; e !== gl.NO_ERROR && n < 8; e = gl.getError(), n++) {
+        if (e === gl.OUT_OF_MEMORY) return this.drop('the graphics card is out of memory');
+      }
+      const w = Math.max(1, this.canvas.width >> 1), px = new Uint8Array(w * 4);
+      let bright = 0;
+      for (const y of [0.4, 0.55, 0.7]) {
+        gl.readPixels(w >> 1, Math.floor(this.canvas.height * y), w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        for (let i = 0; i < px.length; i += 4) bright = Math.max(bright, px[i], px[i + 1], px[i + 2]);
+      }
+      this.dark = bright < 12 ? this.dark + 1 : 0;
+      if (this.dark >= 2) return this.drop('nothing is being drawn');
+      if (bright >= 12 && !this.seen) {
+        this.seen = true;
+        console.info('[desk] drawing her: ' + (soft ? 'software GL, 6–16 fps' : 'GPU, 30 fps'));
+      } else if (this.seen && !this.dark) this.wait = 0;
+    }
+
+    visitor() {
+      const cat = document.getElementById('visitor');
+      cat.getAnimations().forEach(a => a.cancel());
+      cat.animate([
+        { transform: 'translateY(105%)' },
+        { transform: 'translateY(0)', offset: .10 },
+        { transform: 'translateY(0)', offset: .87 },
+        { transform: 'translateY(105%)' },
+      ], { duration: 4300, easing: 'ease-in-out' });
+    }
+
+    async choose(name) {
+      const key = Object.hasOwn(window.KAIA_PORTRAITS, name) ? name : 't2';
+      if (this.selected === key) return;
+      if (this.director) this.director.boops = [];
+      this.selected = key;
+      const asset = window.KAIA_PORTRAITS[key];
+      const img = new Image();
+      img.src = asset.image;
+      try {
+        await img.decode();
+        if (this.selected !== key) return;
+        this.image = img;
+        this.rig = asset.rig;
+        if (this.canvas) this.renderer.setPortrait(img, asset.rig);
+        else this.still();
+      } catch (e) {
+        if (this.selected === key) this.selected = null;
+        console.warn('[desk] portrait unavailable', key, e);
+      }
+    }
+
+    async _init() {
+      this.selected = 't2';
+      const img = new Image();
+      img.src = window.KAIA_PORTRAITS.t2.image;
+      await Promise.all([img.decode(), document.fonts ? document.fonts.ready : null]);
+
+      this.image = img;
+      this.rig = window.KAIA_PORTRAITS.t2.rig;
+      this.sizes = new ResizeObserver(() => this.renderer.resize());
+      this.draw();
       // The director steps with her frames, so it rests when she isn't drawn.
       const director = this.director = new Director(this);
       const step = this.animator.update.bind(this.animator);
       this.animator.update = (dt) => {
         director.tick(Math.max(0, Math.min(0.2, dt)));
-        const pose = step(dt);
+        const pose = director.pose = step(dt);
         if (soft) {
           const a = this.animator;
-          const active = !a.speech.done || pose.mouthOpen > 0.12 || a.blink.start >= 0
+          const active = !!a.gesture || !a.speech.done || pose.mouthOpen > 0.12 || a.blink.start >= 0
             || a.blink.next - a.time < 0.20 || Math.abs(a.springs.gazeX.v) > 0.2;
           this.frameInterval = 1000 / (active ? 16 : 6);
         }
@@ -366,6 +565,12 @@
       };
       this.animator.boot();
       requestAnimationFrame((t) => this._frame(t));
+    }
+
+    _frame(now) {
+      const before = this._last;
+      super._frame(now);
+      if (this._last !== before) this.check();   // a skipped frame reads as black
     }
   }
 
@@ -386,8 +591,13 @@
   let last = null;
 
   window.desk = {
-    state(s) { last = s; if (codec && codec.director) codec.director.state(s); },
-    event(kind, text) { if (codec && codec.director) codec.director.event(kind, text); },
+    state(s) {
+      last = s;
+      if (codec) codec.choose(s.portrait);
+      if (codec && codec.director) codec.director.state(s);
+    },
+    pointer(x, y, tap) { if (this.director) this.director.pointer(x, y, tap); },
+    event(kind, text) { if (this.director) this.director.event(kind, text); },
     speak(text) { this.event('said', text); },
     react(kind) { this.event(kind, ''); },
     get director() { return codec && codec.director; },
@@ -398,11 +608,8 @@
   c._init()
     .then(() => {
       codec = c;
-      if (c.director) {
-        if (last) c.director.state(last);
-        listen(c.director);
-      }
-      console.info('[desk] codec running: ' + (c.renderer ? (soft ? 'software GL, 6–16 fps' : 'GPU, 30 fps') : 'no WebGL2, still portrait'));
+      if (last) window.desk.state(last);
+      listen(c.director);
     })
     .catch((e) => console.error('[desk] codec:', e));
 })();

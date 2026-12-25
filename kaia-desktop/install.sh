@@ -41,13 +41,17 @@ build() {
     for f in kaia-shaders kaia-animator kaia-renderer kaia-codec; do
         cp "$CODEC_JS/$f.js" "$BUILD/org.kaia.core/contents/codec/"
     done
-    python3 - "$PORTRAIT" "$BUILD/org.kaia.core/contents/codec/portrait.js" <<'PY'
+    cp "$HERE/config/core.xml" "$BUILD/org.kaia.core/contents/config/main.xml"
+    python3 - "$PORTRAIT" "$CODEC_JS/../portraits" "$BUILD/org.kaia.core/contents/codec/portrait.js" <<'PY'
 import base64, json, pathlib, sys
-d, out = pathlib.Path(sys.argv[1]), sys.argv[2]
-img = base64.b64encode((d / "kaia_codec.webp").read_bytes()).decode()
-rig = json.loads((d / "kaia_rig.json").read_text())
-pathlib.Path(out).write_text("window.KAIA_PORTRAIT = " + json.dumps(
-    {"image": "data:image/webp;base64," + img, "rig": rig}, separators=(",", ":")) + ";\n")
+default, collection, out = map(pathlib.Path, sys.argv[1:])
+portraits = {}
+for name in ("t2", "t1", "t3", "k28", "k59", "k60"):
+    d = default if name == "t2" else collection / name
+    img = base64.b64encode((d / "kaia_codec.webp").read_bytes()).decode()
+    rig = json.loads((d / "kaia_rig.json").read_text())
+    portraits[name] = {"image": "data:image/webp;base64," + img, "rig": rig}
+out.write_text("window.KAIA_PORTRAITS = " + json.dumps(portraits, separators=(",", ":")) + ";\n")
 PY
     say "widgets assembled in $BUILD"
 }

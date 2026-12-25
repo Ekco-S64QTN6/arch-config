@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import org.kde.taskmanager as TaskManager
 import org.kde.plasma.plasma5support as P5Support
 import "Theme.js" as T
 
@@ -10,6 +11,40 @@ Item {
     implicitHeight: 1008
     property real glass: T.glass
 
+    readonly property var faces: ["t2", "t1", "t3", "k28", "k59", "k60"]
+    property string portrait: "t2"
+    property bool reactions: true
+    signal choosePortrait(string name)
+    onPortraitChanged: feed()
+    onReactionsChanged: feed()
+
+    // Deliver transitions only. No task names, content or window IDs enter the page.
+    Timer { id: settling; interval: 8000; running: true }
+    function desktop(kind) {
+        if (core.reactions && core.linked && !settling.running && codec.item)
+            codec.item.event(kind, "")
+    }
+    TaskManager.TasksModel {
+        groupMode: TaskManager.TasksModel.GroupDisabled
+        property int previous: -1
+        onCountChanged: {
+            if (previous >= 0 && count > previous) core.desktop("window")
+            if (previous > 0 && count === 0) core.desktop("clear")
+            previous = count
+        }
+        Component.onCompleted: previous = count
+        onAnyTaskDemandsAttentionChanged: if (anyTaskDemandsAttention) core.desktop("attention")
+    }
+    TaskManager.VirtualDesktopInfo {
+        property int previous: -1
+        onCurrentDesktopChanged: {
+            const next = desktopIds.indexOf(currentDesktop)
+            if (previous >= 0 && next >= 0 && previous !== next)
+                core.desktop(next > previous ? "right" : "left")
+            previous = next
+        }
+        Component.onCompleted: previous = desktopIds.indexOf(currentDesktop)
+    }
     property var live: null
     property var desires: null
     property string thought: ""
@@ -69,9 +104,12 @@ Item {
     // The codec's face follows her (codec/desk.js chooses the look): link,
     // feelings, her presence line, and whether a set is spinning.
     function feed() {
-        var c = codec.item
+        var c = codec && codec.item
         if (!c) return
         c.push({
+            portrait: core.portrait,
+            reactions: core.reactions,
+            vram: core.gpu && core.gpu.vram_total_mb > 0 ? core.gpu.vram_used_mb / core.gpu.vram_total_mb : null,
             link: core.linked,
             set: core.spinning !== "",
             presence: core.presence,
@@ -185,7 +223,49 @@ Item {
                     source: "Codec.qml"
                     onLoaded: core.feed()
                 }
-                readonly property bool still: codec.status !== Loader.Ready
+                readonly property bool still: codec.status !== Loader.Ready || eye.black
+
+                // A graphics card with no memory left can show a black view while
+                // the page draws her and sees no error. So look at the view itself:
+                // black twice running, and her still covers it while it is rebuilt.
+                Canvas {
+                    id: eye
+                    width: 48; height: 32
+                    opacity: 0
+                    renderTarget: Canvas.Image
+                    property bool black: false
+                    property bool told: false
+                    property int misses: 0
+                    property int wait: 15
+                    property bool busy: false
+                    function look() {
+                        if (busy || !available || !codec.item || !codec.item.ready) return
+                        busy = codec.item.grabToImage(function(shot) { eye.busy = false; eye.judge(shot) },
+                                                      Qt.size(width, height))
+                    }
+                    function judge(shot) {
+                        if (codec.status !== Loader.Ready) return
+                        var ctx = getContext("2d"), top = 0
+                        ctx.fillStyle = "black"
+                        ctx.fillRect(0, 0, width, height)
+                        ctx.drawImage(shot.url, 0, 0)
+                        var px = ctx.getImageData(0, 0, width, height).data
+                        for (var i = 0; i < px.length; i += 4) top = Math.max(top, px[i], px[i + 1], px[i + 2])
+                        if (top >= 24) {
+                            if (black || !told) console.info("KAIA // CORE: she shows on the desktop, brightness", top)
+                            black = false; told = true; misses = 0; wait = 15
+                        } else if (++misses >= 2) {
+                            wait = Math.min(300, wait * 2)
+                            console.warn("KAIA // CORE: her view is black, still portrait up, rebuilding it in", wait, "s")
+                            black = true; misses = 0
+                            codec.active = false
+                            rebuild.interval = wait * 1000
+                            rebuild.start()
+                        }
+                    }
+                }
+                Timer { interval: eye.told && !eye.misses ? 30000 : 5000; repeat: true; running: codec.status === Loader.Ready; onTriggered: eye.look() }
+                Timer { id: rebuild; onTriggered: codec.active = true }
 
                 Canvas {
                     id: rain
@@ -226,6 +306,57 @@ Item {
                     smooth: true; mipmap: true
                     opacity: core.linked ? 1.0 : 0.35
                     Behavior on opacity { NumberAnimation { duration: 600 } }
+                }
+
+                // Pointer data stays inside the portrait. Retain Plasma's drag
+                // gesture and right-click menu, and stop sampling on pointer exit.
+                HoverHandler { id: cursor }
+                Timer {
+                    interval: 80
+                    repeat: true
+                    running: cursor.hovered && core.reactions && core.linked && !!codec.item
+                    property point previous: Qt.point(-1, -1)
+                    onTriggered: {
+                        const p = cursor.point.position
+                        if (Math.abs(p.x-previous.x) + Math.abs(p.y-previous.y) < 3) return
+                        previous = p
+                        codec.item.pointer(p.x / codec.width, p.y / codec.height, false)
+                    }
+                }
+                TapHandler {
+                    enabled: core.reactions && core.linked && !!codec.item
+                    acceptedButtons: Qt.LeftButton
+                    gesturePolicy: TapHandler.DragThreshold
+                    onTapped: function(point) {
+                        codec.item.pointer(point.position.x / codec.width, point.position.y / codec.height, true)
+                    }
+                }
+
+                Rectangle {
+                    anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
+                    width: 88; height: 26
+                    visible: !parent.still
+                    opacity: cursor.hovered || switcher.containsMouse ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                    color: T.alpha(T.bg, 0.88)
+                    border.color: T.alpha(T.cyan, 0.52)
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹  " + core.portrait.toUpperCase() + "  ›"
+                        color: T.cyan
+                        font { family: T.mono; pixelSize: 13; letterSpacing: 1 }
+                    }
+                    MouseArea {
+                        id: switcher
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: function(mouse) {
+                            const n = core.faces.length
+                            const i = core.faces.indexOf(core.portrait)
+                            core.choosePortrait(core.faces[(i + (mouse.x < width / 2 ? -1 : 1) + n) % n])
+                        }
+                    }
                 }
 
                 // scanlines

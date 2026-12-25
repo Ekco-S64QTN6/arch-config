@@ -5,6 +5,10 @@
 <title>KAIA // CODEC</title>
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+  #visitor { position: absolute; bottom: 0; right: 21%; width: 58px; transform: translateY(105%);
+    filter: drop-shadow(0 0 5px #45eab980); pointer-events: none; }
+  #visitor .eyes { transform-origin: 14px 14px; animation: cat-blink 2.3s infinite; }
+  @keyframes cat-blink { 0%, 74%, 85%, 100% { transform: scaleY(1) } 79% { transform: scaleY(.1) } }
   #stage { position: absolute; inset: 0; }
   .kaia-codec-canvas { display: block; width: 100%; height: 100%; }
   .kaia-codec-fallback { display: block; height: 100%; margin: 0 auto; }
@@ -12,6 +16,11 @@
 </head>
 <body>
 <div id="stage"></div>
+<svg id="visitor" viewBox="0 0 28 23" shape-rendering="crispEdges" aria-hidden="true">
+  <path stroke="#69ffcc" fill="#031715" d="M4 24V18H2V9H4V2H6V4H8V6H10V8H18V6H20V4H22V2H24V9H26V18H24V24Z"/>
+  <path class="eyes" fill="#c0ffdb" d="M7 12H10V16H7ZM18 12H21V16H18Z"/>
+  <path stroke="#c59bff" fill="none" d="M12 17L14 18L16 17M0 15H5M0 18H5M23 15H28M23 18H28"/>
+</svg>
 <!-- The booth's codec (Kaiacord assets/kaia-avatar/js), copied in by install.sh. -->
 <script src="kaia-shaders.js"></script>
 <script src="kaia-animator.js"></script>
