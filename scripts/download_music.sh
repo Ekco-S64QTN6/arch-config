@@ -3,9 +3,11 @@
 set -euo pipefail
 
 PLAYLIST_URL="https://www.youtube.com/playlist?list=PLmmemn85rlKWxoTD47ShRVONJZQRihzAN"
-DEST_DIR="/home/ekco/Music/music"
-URL_LIST_FILE="${DEST_DIR}/playlist_urls.txt"
-ARCHIVE_FILE="${DEST_DIR}/downloaded.txt"
+# New songs wait in New/ until they are moved to the folder of their genre.
+MUSIC_DIR="$HOME/Music"
+DEST_DIR="${MUSIC_DIR}/New"
+URL_LIST_FILE="${MUSIC_DIR}/playlist_urls.txt"
+ARCHIVE_FILE="${MUSIC_DIR}/downloaded.txt"
 
 mkdir -p "$DEST_DIR"
 

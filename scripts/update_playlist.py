@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 update_playlist.py — keep ~/Music/playlist.md and ~/Music/my_playlist.m3u8 in
-step with the audio files in ~/Music/music/.
+step with the audio files in ~/Music's folders.
 
 - The markdown's order is the playlist's order; a song is one line,
   "- [ ] **Artist** - Title", matching the file "Artist - Title.<ext>".
@@ -23,7 +23,7 @@ import unicodedata
 from difflib import SequenceMatcher
 from pathlib import Path
 
-MUSIC_DIR = Path.home() / "Music" / "music"
+MUSIC_DIR = Path.home() / "Music"
 PLAYLIST = Path.home() / "Music" / "my_playlist.m3u8"
 MARKDOWN = Path.home() / "Music" / "playlist.md"
 AUDIO_EXTS = {".mp3", ".flac", ".m4a", ".ogg", ".wav", ".opus", ".aac"}
@@ -65,7 +65,8 @@ def main() -> int:
         print(f"✘ {MARKDOWN} not found", file=sys.stderr)
         return 1
 
-    files = sorted(f for f in MUSIC_DIR.rglob("*") if f.is_file() and f.suffix.lower() in AUDIO_EXTS)
+    files = sorted(f for f in MUSIC_DIR.rglob("*")
+                   if f.is_file() and not f.is_symlink() and f.suffix.lower() in AUDIO_EXTS)
     by_key: dict[str, list[Path]] = {}
     for f in files:
         by_key.setdefault(norm(f.stem), []).append(f)

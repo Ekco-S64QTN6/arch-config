@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 out="$HOME/.local/share/kaia-desktop/rice/astra"
-track="${1:-$HOME/Music/music/Massive Attack - Angel.mp3}"
+track="${1:-$HOME/Music/Downtempo & Trip-Hop/Massive Attack - Angel.mp3}"
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 flags=$(pkg-config --cflags --libs cairo libwebp)

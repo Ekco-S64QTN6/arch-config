@@ -12,6 +12,15 @@ Pipeline:
     6. Write JSON catalog atomically, retaining both active tags and
        Essentia analysis telemetry (analyzed_bpm / analyzed_key / strength).
 
+The library is one folder per genre under ~/Music (Trance/, House/, Rap/ ...),
+read with everything below them; new downloads land in New/. After adding music:
+
+    ~/enhance_metadata.py --new-only
+
+Files over MIX_MINUTES are finished mixes, not records, and are left out unless
+the catalog holds them already. The catalog is saved as it goes: stopped halfway,
+run it again with --new-only.
+
 Caching model
 -------------
 * Fingerprint cache key   : file signature (abs path + size + mtime_ns)
@@ -32,6 +41,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -61,9 +71,22 @@ except ImportError:
 # Configuration & Constants
 # ---------------------------------------------------------------------------
 
-DEFAULT_MUSIC_DIR = Path("/home/ekco/Music/music")
+DEFAULT_MUSIC_DIR = Path.home() / "Music"
 DEFAULT_CATALOG_NAME = "dj_catalog.json"
 DEFAULT_CACHE_NAME = ".metadata_cache.json"
+MIX_MINUTES = 20
+
+# What a song in one of the library's folders is, where nothing better says.
+FOLDER_GENRES = {
+    "breaks & big beat": "Breakbeat", "disco": "Nu-Disco", "downtempo & trip-hop": "Downtempo",
+    "drum & bass": "Drum & Bass", "dubstep": "Dubstep", "folk": "Folk", "house": "House", "metal": "Metal",
+    "phonk": "Phonk", "pop & dance": "Pop", "rap": "Hip-Hop", "rock": "Rock", "synthpop & new wave": "Synthpop",
+    "synthwave": "Synthwave", "techno": "Techno", "trance": "Trance", "trance classics": "Trance",
+}
+# YouTube's upload categories, which yt-dlp writes as the genre: they say nothing.
+NOT_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "travel & events", "gaming", "comedy",
+              "education", "howto & style", "news & politics", "science & technology", "sports", "other", "unknown"}
+SAVE_EVERY = 25
 
 # Keys come from the environment (~/.config/kaia/env, sourced by .bashrc).
 # They used to be inline; this script is published in the public arch-config repo.
@@ -256,6 +279,10 @@ def first_tag(tags: ID3, frame_id: str) -> str | None:
     return str(text[0]).strip() or None
 
 
+def real_genre(value: str | None) -> str | None:
+    return None if normalize_text(value) in NOT_GENRES else value
+
+
 def read_existing_metadata(file_path: Path) -> dict[str, str | None]:
     if ID3 is None:
         raise RuntimeError("mutagen is not installed")
@@ -270,7 +297,7 @@ def read_existing_metadata(file_path: Path) -> dict[str, str | None]:
     return {
         "artist": first_tag(tags, "TPE1"),
         "title": first_tag(tags, "TIT2"),
-        "genre": first_tag(tags, "TCON"),
+        "genre": real_genre(first_tag(tags, "TCON")),
         "bpm": first_tag(tags, "TBPM"),
         "key": first_tag(tags, "TKEY"),
     }
@@ -476,6 +503,7 @@ def lookup_acoustid(
 
 
 _last_musicbrainz = [0.0]
+_musicbrainz_turn = threading.Lock()
 
 
 def _lucene(text: str) -> str:
@@ -495,6 +523,7 @@ def musicbrainz_tags(
     import time
     kind = "recording" if title else "artist"
     query = f"artist:{_lucene(artist)}" + (f" AND recording:{_lucene(title)}" if title else "")
+    _musicbrainz_turn.acquire()             # one request at a time, however many files are at work
     try:
         for attempt in range(4):
             wait = MUSICBRAINZ_GAP_S * (2 ** attempt) - (time.monotonic() - _last_musicbrainz[0])
@@ -517,6 +546,8 @@ def musicbrainz_tags(
         return [], f"MusicBrainz request failed: {sanitize_http_error(exc)}"
     except ValueError as exc:
         return [], f"MusicBrainz invalid JSON: {exc}"
+    finally:
+        _musicbrainz_turn.release()
 
     rows = data.get(f"{kind}s") or []
     # The best match only, and only a confident one: a near name is someone else.
@@ -544,7 +575,7 @@ def lookup_genre(
         return local, None
 
     # A folder the song was sorted into ("Rap/") says more than its file name.
-    local = genre_from_filename(folder) if folder else None
+    local = (FOLDER_GENRES.get(normalize_text(folder)) or genre_from_filename(folder)) if folder else None
     if local:
         return local, None
 
@@ -675,7 +706,7 @@ def embed_id3_tags(
             if not value:
                 return
             existing = first_tag(tags, frame_id)
-            if preserve_existing and existing:
+            if preserve_existing and (real_genre(existing) if frame_id == "TCON" else existing):
                 return
             if existing != value:
                 tags[frame_id] = frame(encoding=3, text=value)
@@ -698,6 +729,16 @@ def embed_id3_tags(
 # Track Execution Pipeline
 # ---------------------------------------------------------------------------
 
+def file_minutes(path: Path) -> float | None:
+    """How long an MP3 is, or None where its header does not say."""
+    from mutagen.mp3 import MP3
+    try:
+        return MP3(path).info.length / 60
+    except Exception as exc:
+        logging.warning("Could not read the length of %s: %s", path.name, exc)
+        return None
+
+
 def process_track(
     file_path: Path,
     session: "requests.Session",
@@ -706,7 +747,9 @@ def process_track(
     dry_run: bool,
     preserve_existing: bool,
     cache: dict[str, Any],
+    analyse: Any = None,
 ) -> TrackResult:
+    """`analyse`: what listens to the file (default: here and now)."""
     errors: list[str] = []
     filename = file_path.name
     existing = read_existing_metadata(file_path)
@@ -732,7 +775,9 @@ def process_track(
     # Fix D: sentinel is presence of "acoustid_match", NOT truthiness.
     # A cached no-match entry suppresses redundant fpcalc on later runs.
     # -----------------------------------------------------------------
-    if "acoustid_match" in cached:
+    if preserve_existing and existing["artist"] and existing["title"]:
+        pass                                # nothing it could tell that would be used
+    elif "acoustid_match" in cached:
         if cached.get("artist") and (not existing["artist"] or not preserve_existing):
             artist = cached["artist"]
         if cached.get("title") and (not existing["title"] or not preserve_existing):
@@ -783,9 +828,8 @@ def process_track(
     # Essentia runs unconditionally: analysis is verification telemetry,
     # decoupled from the --overwrite policy.
     # -----------------------------------------------------------------
-    analyzed_bpm, analyzed_key, analyzed_key_strength, analysis_error = analyze_audio_essentia(
-        file_path, genre, filename
-    )
+    analyzed_bpm, analyzed_key, analyzed_key_strength, analysis_error = (
+        analyse or analyze_audio_essentia)(file_path, genre, filename)
     if analysis_error:
         errors.append(analysis_error)
 
@@ -832,7 +876,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("music_dir", nargs="?", type=Path, default=DEFAULT_MUSIC_DIR)
     parser.add_argument("--catalog", type=Path, default=None)
     parser.add_argument("--cache", type=Path, default=None)
-    parser.add_argument("--recursive", action="store_true")
+    parser.add_argument("--top-only", action="store_true", help="only the files in the folder itself")
+    parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 3),
+                        help="files listened to at once (default: a third of the cores)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument("--no-cache", action="store_true")
@@ -897,8 +943,10 @@ def main() -> int:
         logging.error("Directory does not exist: %s", music_dir)
         return 1
 
-    pattern = "**/*.mp3" if args.recursive else "*.mp3"
-    mp3_files = sorted(music_dir.glob(pattern))
+    # Links are passed over: a song linked into a second folder is one song.
+    mp3_files = sorted(p for p in music_dir.glob("*.mp3" if args.top_only else "**/*.mp3")
+                       if p.is_file() and not p.is_symlink()
+                       and not any(part.startswith(".") for part in p.relative_to(music_dir).parts))
     if not mp3_files:
         logging.warning("No MP3 files found in %s", music_dir)
         return 0
@@ -909,45 +957,78 @@ def main() -> int:
     session = requests.Session()
     session.headers.update({"User-Agent": "Mozilla/5.0 (X11; Linux x86_64)"})
 
-    print(f"[*] Processing {len(mp3_files)} MP3 files with Essentia + AcoustID/MusicBrainz...\n")
+    print(f"[*] {len(mp3_files)} MP3 files; Essentia + AcoustID/MusicBrainz, {args.jobs} at a time...\n")
 
-    held: dict[str, dict] = {}
+    before = {row["filepath"]: row for row in load_json(catalog_path, [])
+              if isinstance(row, dict) and row.get("filepath")}
+    held = {p: row for p, row in before.items() if row.get("bpm") and row.get("key")} if args.new_only else {}
     if args.new_only:
-        held = {row["filepath"]: row for row in load_json(catalog_path, [])
-                if isinstance(row, dict) and row.get("filepath") and row.get("bpm") and row.get("key")}
         print(f"[*] {sum(str(p) in held for p in mp3_files)} already in the catalog; keeping those rows.\n")
 
-    results: list[TrackResult] = []
-    for index, file_path in enumerate(mp3_files, start=1):
-        if str(file_path) in held:
-            results.append(TrackResult(**held[str(file_path)]))
+    todo = []
+    for path in mp3_files:
+        if str(path) in held:
             continue
-        result = process_track(
-            file_path,
-            session,
-            acoustid_key,
-            dry_run=args.dry_run,
-            preserve_existing=not args.overwrite,
-            cache=cache,
-        )
-        results.append(result)
-        _print_result(index, len(mp3_files), result)
+        minutes = file_minutes(path) if str(path) not in before else None
+        if minutes and minutes > MIX_MINUTES:
+            print(f"    {path.name}: {minutes:.0f} min, a mix: left out")
+            continue
+        todo.append(path)
 
-    if not args.dry_run:
-        atomic_json_dump(catalog_path, [asdict(r) for r in results])
+    # The rows of the files there are, each replaced as its file is done, so a
+    # save at any moment is the whole library.
+    rows: dict[str, dict] = {str(p): before[str(p)] for p in mp3_files if str(p) in before}
+
+    def save() -> None:
+        if args.dry_run:
+            return
+        atomic_json_dump(catalog_path, [rows[str(p)] for p in mp3_files if str(p) in rows])
         if not args.no_cache:
-            atomic_json_dump(cache_path, cache)
+            atomic_json_dump(cache_path, dict(cache))
+
+    results: list[TrackResult] = []
+    # Essentia listens in processes of its own; tags, lookups and the cache stay
+    # here, each waiting for its own file's answer.
+    from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+    with ProcessPoolExecutor(max(1, args.jobs)) as ears, ThreadPoolExecutor(max(1, args.jobs)) as hands:
+        def one(path: Path) -> TrackResult:
+            return process_track(
+                path, session, acoustid_key,
+                dry_run=args.dry_run, preserve_existing=not args.overwrite, cache=cache,
+                analyse=lambda *what: ears.submit(analyze_audio_essentia, *what).result(),
+            )
+        waiting = {hands.submit(one, path): path for path in todo}
+        try:
+            for index, future in enumerate(as_completed(waiting), start=1):
+                try:
+                    result = future.result()
+                except Exception as exc:                # one bad file is not the end of the run
+                    logging.error("%s: %s: %s", waiting[future].name, type(exc).__name__, exc)
+                    continue
+                results.append(result)
+                rows[result.filepath] = asdict(result)
+                _print_result(index, len(todo), result)
+                if index % SAVE_EVERY == 0:
+                    save()
+        except BaseException:
+            for future in waiting:
+                future.cancel()
+            save()
+            raise
+    save()
+    failed = len(todo) - len(results)
 
     success_count = sum(not r.errors for r in results)
     warning_count = len(results) - success_count
     print("[✓] Analysis complete.")
-    print(f"    Tracks: {len(results)} | Clean: {success_count} | Warnings: {warning_count}")
+    print(f"    Analysed: {len(results)} | Clean: {success_count} | Warnings: {warning_count} | Failed: {failed} | "
+          f"In the catalog: {len(rows)}")
     if not args.dry_run:
         print(f"    Catalog: {catalog_path}")
         if not args.no_cache:
             print(f"    Cache:   {cache_path}")
 
-    return 0 if warning_count == 0 else 2
+    return 0 if warning_count == 0 and not failed else 2
 
 
 # Essentia, mutagen and requests live in the user venv, not the system Python.

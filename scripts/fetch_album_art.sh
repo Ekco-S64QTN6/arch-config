@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-MUSIC_DIR="/home/ekco/Music/music"
+MUSIC_DIR="$HOME/Music"
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
@@ -10,8 +10,8 @@ cd "$MUSIC_DIR"
 
 echo "[*] Scanning MP3 files in $MUSIC_DIR..."
 
-shopt -s nullglob
-mp3_files=(*.mp3)
+shopt -s nullglob globstar
+mp3_files=(**/*.mp3)
 
 if [ ${#mp3_files[@]} -eq 0 ]; then
     echo "[!] No MP3 files found in $MUSIC_DIR."
@@ -28,7 +28,7 @@ for file in "${mp3_files[@]}"; do
     fi
 
     # Strip extension to use filename as search query
-    track_name="${file%.mp3}"
+    track_name="$(basename "$file" .mp3)"
     echo "[+] Fetching art for: '$track_name'"
 
     # Clean temporary folder for current track
