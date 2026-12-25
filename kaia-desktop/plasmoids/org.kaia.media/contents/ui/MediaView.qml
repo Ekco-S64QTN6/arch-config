@@ -23,12 +23,6 @@ Item {
         onTriggered: if (media.player) media.player.updatePosition()
     }
 
-    function mmss(us) {
-        if (!us || us < 0) return "0:00"
-        var s = Math.floor(us / 1e6)
-        return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60)
-    }
-
     component Btn: Rectangle {
         property string glyph: ""
         property bool enabledBtn: true
@@ -119,19 +113,17 @@ Item {
                     Layout.fillWidth: true
                     spacing: 8
                     visible: media.has && media.player.length > 0
-                    Rectangle {
+                    SeekBar {
+                        id: seek
                         Layout.fillWidth: true
-                        height: 4
-                        color: T.alpha(T.pink, 0.15)
-                        Rectangle {
-                            height: parent.height
-                            width: media.has && media.player.length > 0
-                                   ? parent.width * Math.min(1, media.player.position / media.player.length) : 0
-                            color: T.pink
-                        }
+                        position: media.has ? media.player.position : 0
+                        length: media.has ? media.player.length : 0
+                        canSeek: media.has && media.player.canSeek
+                        onSought: us => { media.player.position = Math.round(us); ask.restart() }
+                        Timer { id: ask; interval: 150; onTriggered: if (media.player) media.player.updatePosition() }
                     }
                     Text {
-                        text: media.has ? media.mmss(media.player.position) + " / " + media.mmss(media.player.length) : ""
+                        text: media.has ? seek.clock(seek.shown) + " / " + seek.clock(media.player.length) : ""
                         color: T.mid
                         font { family: T.mono; pixelSize: 11 }
                     }

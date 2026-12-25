@@ -48,7 +48,7 @@ The KDE Plasma desktop in Kaia's colours, in place of the four-terminal grid
 | spare shell | the drop-down terminal: **Meta+Return** (`kaia-drop`: a kitty window it shows and hides, under other windows like any other). It and every new kitty window open between the left monitor's two widget columns, level with their tops |
 | irssi in a terminal | **KAIA // IRC** on the right monitor: irssi in a borderless kitty set into the desktop |
 
-On the left monitor, **NOW PLAYING** (any media player, with controls) sits
+On the left monitor, **NOW PLAYING** (any media player, with controls; click or drag its progress line to seek) sits
 between TELEMETRY and CHATTER. The two columns mirror each other: CORE's codec
 and TELEMETRY share their top and bottom edges, STATE and NOW PLAYING start
 level, ART and CHATTER end level, all 16 px from the screen's edges. Her
