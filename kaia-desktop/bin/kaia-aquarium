@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# KAIA // AQUARIUM: her planted tank in a terminal (its own project, ~/github/KaiaAquarium).
+#
+#   kaia-aquarium           in this terminal; ? shows the keys
+#   kaia-aquarium --play    over both monitors, as the screensaver
+#   kaia-aquarium --log     what has turned up so far, with hints for the rest
+#
+# It is also started when the desktop is left idle, taking turns with the maze
+# (KAIA_SAVER in kaia-maze.service). ./install.sh maze sets that up.
+set -euo pipefail
+exec python3 "${KAIA_AQUARIUM:-$HOME/github/KaiaAquarium/kaia-aquarium.py}" "$@"

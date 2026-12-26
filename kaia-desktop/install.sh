@@ -10,7 +10,7 @@
 #                           plasmashell to load them); services are left alone
 #   ./install.sh overlay    reinstall the overlay and its KWin rule, restart it
 #   ./install.sh intro      render the login intro, its KWin rule and service
-#   ./install.sh maze       the screensaver: its idle helper, KWin rule and service
+#   ./install.sh maze       the screensavers (maze and aquarium): the idle helper, KWin rules and service
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -188,9 +188,10 @@ install_pictures() {
 install_bin() {
     mkdir -p "$HOME/.local/bin"
     for f in "$HERE"/bin/*; do
+        [ -f "$f" ] || continue
         ln -sf "$f" "$HOME/.local/bin/$(basename "$f")"
     done
-    say "commands: $(cd "$HERE/bin" && echo *)"
+    say "commands: $(cd "$HERE/bin" && find . -maxdepth 1 -type f -printf '%f ')"
 }
 
 install_services() {
@@ -320,18 +321,22 @@ install_maze() {
     cc -O2 -I"$tmp" -o "$SHARE/maze/kaia-idle" "$HERE/maze/kaia-idle.c" "$tmp/ext-idle-notify-v1.c" -lwayland-client
     rm -rf "$tmp"
     cover_rule kaia-maze kaia-maze "KAIA // MAZE: the screensaver across every monitor, above everything"
-    # It takes the keyboard, so the key that wakes the desktop ends the maze
-    # and goes to nothing behind it.
-    local kw=(kwriteconfig6 --file kwinrulesrc --group kaia-maze)
-    "${kw[@]}" --key acceptfocus true;      "${kw[@]}" --key acceptfocusrule 2
-    "${kw[@]}" --key fsplevel 0;            "${kw[@]}" --key fsplevelrule 2
+    cover_rule kaia-aquarium kaia-aquarium "KAIA // AQUARIUM: the screensaver across every monitor, above everything"
+    # They take the keyboard, so the key that wakes the desktop ends the
+    # screensaver and goes to nothing behind it.
+    local g
+    for g in kaia-maze kaia-aquarium; do
+        local kw=(kwriteconfig6 --file kwinrulesrc --group "$g")
+        "${kw[@]}" --key acceptfocus true;      "${kw[@]}" --key acceptfocusrule 2
+        "${kw[@]}" --key fsplevel 0;            "${kw[@]}" --key fsplevelrule 2
+    done
     qdbus6 org.kde.KWin /KWin reconfigure >/dev/null 2>&1 || true
     mkdir -p "$UNITS"
     install -m 0644 "$HERE/systemd/kaia-maze.service" "$UNITS/kaia-maze.service"
     systemctl --user daemon-reload
     systemctl --user enable kaia-maze.service >/dev/null 2>&1
     systemctl --user restart kaia-maze.service
-    say "maze: $SHARE/maze/kaia-idle, KWin rule kaia-maze at $COVERED, kaia-maze.service watching for idle"
+    say "screensavers: $SHARE/maze/kaia-idle, KWin rules kaia-maze and kaia-aquarium at $COVERED, kaia-maze.service watching for idle"
 }
 
 case "${1:-all}" in

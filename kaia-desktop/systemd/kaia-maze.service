@@ -1,13 +1,15 @@
 [Unit]
-Description=KAIA // MAZE: the screensaver, started when the desktop is left idle
+Description=KAIA // MAZE and KAIA // AQUARIUM: the screensavers, started when the desktop is left idle
 After=plasma-kwin_wayland.service
 PartOf=graphical-session.target
 
 [Service]
 Type=exec
 ExecStart=%h/.local/bin/kaia-maze --watch
-# Minutes idle before the maze starts (systemctl --user edit kaia-maze to change).
+# Minutes idle before one starts (systemctl --user edit kaia-maze to change).
 Environment=KAIA_MAZE_IDLE_MIN=10
+# Which one: turns, maze or aquarium.
+Environment=KAIA_SAVER=turns
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=5

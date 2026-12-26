@@ -276,7 +276,7 @@ note by note.
 
 ## The maze
 
-**KAIA // MAZE** is the screensaver, after the old 3D maze screensaver. A maze
+**KAIA // MAZE** is one of the two screensavers, after the old 3D maze screensaver. A maze
 is built, and the camera walks it with its right hand on the wall until it
 finds the way out, then logs out and into a new one. The walls are hers:
 circuit panels and purple brick, terminals (with this machine's kernel and
@@ -294,14 +294,14 @@ monitor shown at 4x in 16-bit colour at 30 fps. A frame takes about 10 ms, so
 it uses about a quarter of one core, niced. mpv shows the frames, told not to hold the desktop
 awake itself.
 
-`kaia-maze.service` starts it after 10 idle minutes (`kaia-maze --watch`,
-`maze/watch.py`). Plasma on Wayland won't say how long the desktop has been
+`kaia-maze.service` starts a screensaver after 10 idle minutes (`kaia-maze --watch`,
+`maze/watch.py`): the maze and the aquarium (below) take turns. Plasma on Wayland won't say how long the desktop has been
 idle (`GetSessionIdleTime` is "not supported on this platform"), so a small
 helper, `maze/kaia-idle.c`, asks KWin through the ext-idle-notify protocol,
 which says both when the desktop goes idle and when someone comes back. Any
-key, click or Esc ends the maze, and so does moving the mouse; the KWin rule
-`kaia-maze` gives it the keyboard, so the key that wakes the desktop goes to
-nothing behind it. It doesn't start while
+key, click or Esc ends it, and so does moving the mouse; the KWin rules
+`kaia-maze` and `kaia-aquarium` give it the keyboard, so the key that wakes the
+desktop goes to nothing behind it. It doesn't start while
 
 - something holds the desktop awake: a playing video (KWin itself waits), a
   game or a call, or the "block sleep" switch;
@@ -309,7 +309,7 @@ nothing behind it. It doesn't start while
 - `kaia-finetune` is running: training wants the GPU, and mpv's window takes a
   little of it (`KAIA_MAZE_NOT_DURING` lists the units).
 
-If Plasma is set to turn the screens off when idle, the maze stops then.
+If Plasma is set to turn the screens off when idle, it stops then.
 
 ```bash
 kaia-maze                                         # run it now (any key or click ends it)
@@ -319,15 +319,31 @@ python3 maze/trailer.py --out trailer.mp4         # the trailer: 52 s, 4K at 60 
 python3 maze/maze.py --bench 300                  # how long a frame takes here
 KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
 KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
-systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner
+systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner;
+                                                  # Environment=KAIA_SAVER=aquarium (or maze) keeps to one
 journalctl --user -u kaia-maze                    # when it started and stopped, and why it didn't
-./install.sh maze                                 # build the helper; the KWin rule kaia-maze; the service
+./install.sh maze                                 # build the helper; the KWin rules; the service
 ```
 
 Her pictures are crops of images from `~/Pictures/Kaia Images`, kept in
 `maze/art/paintings.webp` (`maze.py --make-art DIR` crops them again;
 `PAINTINGS` says which images and where). Everything else, the textures, the
 sky and the city, `maze.py` draws as it starts.
+
+## The aquarium
+
+**KAIA // AQUARIUM** is the other screensaver: her planted tank in ASCII, one tank
+across both monitors. It is its own project, `~/github/KaiaAquarium`, with its own
+README; `bin/kaia-aquarium` runs it. Here it opens in a kitty window with its own
+config (cells of 10x20 pixels, so a monitor is exactly 192 by 54), class
+`kaia-aquarium`, spread over the monitors by the KWin rule of that name. If it isn't
+there, or doesn't start, the maze runs instead.
+
+```bash
+kaia-aquarium                                     # in this terminal; ? shows the keys
+kaia-aquarium --play                              # over both monitors
+kaia-aquarium --log                               # the surprises seen so far, with hints for the rest
+```
 
 ## When the GPU runs out of memory
 
@@ -370,7 +386,7 @@ plasmoids/     the widgets (common/ is copied into each at build)
 wallpaper/     KAIA, the left monitor's wallpaper (the picture and cava's bars); draw.py draws the pictures
 kwin/          kaia-cava-mode: the overlay only over a window that fills its monitor (never the intro)
 intro/         render.py and cracktro.py draw and score the intros; window.py: her window, alive; input.conf: any key or click ends them
-maze/          maze.py draws KAIA // MAZE; watch.py starts it when idle; kaia-idle.c asks KWin about idle
+maze/          maze.py draws KAIA // MAZE; watch.py starts it or the aquarium when idle; kaia-idle.c asks KWin about idle
 config/        every widget's Configure → Look page (its glass), copied in at build
 codec/         CORE's codec page (the animator and renderer are copied in from Kaiacord)
 portrait/      the codec's face (KaiaBooth's portraits/t2) and its landmarks
@@ -385,7 +401,8 @@ bin/kaia-gpu-watch  redraw the desktop after the GPU runs out of video memory
 bin/kaia-webcam-watch  reopen the webcam in OBS when its picture freezes
 bin/kaia-play  opening media: music in the background (NOW PLAYING), videos in mpv's window
 bin/kaia-intro  play KAIA // INTRO, or the cracktro (the login service runs it with --login)
-bin/kaia-maze  run KAIA // MAZE now, or watch for idle and run it then (--watch)
+bin/kaia-maze  run KAIA // MAZE now, or watch for idle and run it or the aquarium then (--watch)
+bin/kaia-aquarium  KAIA // AQUARIUM, from ~/github/KaiaAquarium
 applications/  kaia-drop.desktop, and mpv.desktop (runs kaia-play)
 irssi/         kaia.theme
 kitty/         kaia.conf (palette), quick-access-terminal.conf

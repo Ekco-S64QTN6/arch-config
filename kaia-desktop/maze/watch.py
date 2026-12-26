@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""kaia-maze --watch: start KAIA // MAZE when the desktop is left alone, and end it
+"""kaia-maze --watch: start the screensaver when the desktop is left alone, and end it
 the moment someone comes back.
+
+There are two: KAIA // MAZE (maze.py) and KAIA // AQUARIUM (its own project,
+~/github/KaiaAquarium). KAIA_SAVER says which: `turns` (the default) has them take turns,
+`maze` or `aquarium` keeps to one. Without the aquarium, or if it fails to start, it is
+the maze.
 
 kaia-idle (kaia-idle.c, built by ./install.sh maze) asks KWin to say when nobody has
 touched anything for KAIA_MAZE_IDLE_MIN minutes, and when someone does again. KWin
@@ -12,9 +17,10 @@ holds that off on its own while a video plays. Before starting, this also asks:
 - whether one of KAIA_MAZE_NOT_DURING's units is running (default kaia-finetune:
   a training run wants the GPU, and mpv's window takes a little of it).
 
-Any key, click or Esc ends the maze (its mpv input.conf), and so does moving the
-mouse: KWin reports the desktop back from idle and the maze is stopped. If Plasma
-is set to turn the screens off when idle, the maze stops then too, so it doesn't
+Any key, click or Esc ends either (the maze's mpv input.conf; the aquarium reads its own
+keys), and so does moving the mouse: KWin reports the desktop back from idle and it is
+stopped. If Plasma
+is set to turn the screens off when idle, it stops then too, so it doesn't
 draw for nobody.
 
 The service is kaia-maze.service; its log is `journalctl --user -u kaia-maze`.
@@ -34,6 +40,7 @@ HERE = Path(__file__).resolve().parent
 SHARE = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "kaia-desktop" / "maze"
 IDLE = SHARE / "kaia-idle"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
+AQUARIUM = Path(os.environ.get("KAIA_AQUARIUM", Path.home() / "github" / "KaiaAquarium" / "kaia-aquarium.py"))
 
 
 def log(msg: str):
@@ -60,7 +67,7 @@ def locked() -> bool:
 
 
 def held_awake() -> str | None:
-    """Why the maze shouldn't start now, or None."""
+    """Why nothing should start now, or None."""
     # PolicyAgent policies: 1 interrupt session, 4 change screen settings.
     if ask("busctl", "--user", "call", "org.kde.Solid.PowerManagement",
            "/org/kde/Solid/PowerManagement/PolicyAgent", "org.kde.Solid.PowerManagement.PolicyAgent",
@@ -91,20 +98,35 @@ def screen_off_after() -> float | None:
     return None
 
 
+def next_saver(last: str | None) -> str:
+    """Which one runs now, after `last`."""
+    want = os.environ.get("KAIA_SAVER", "turns").strip().lower()
+    if want == "maze" or not AQUARIUM.exists():
+        return "maze"
+    if want == "aquarium":
+        return "aquarium"
+    return "maze" if last == "aquarium" else "aquarium"
+
+
 class Watch:
     def __init__(self):
+        self.which: str | None = None
+        self.started = 0.0
         self.idle_s = int(minutes() * 60)
         self.saver: subprocess.Popen | None = None
         self.idle_since: float | None = None
-        self.ended_alone = False         # the maze ended while still idle: wait for someone first
+        self.ended_alone = False         # it ended while still idle: wait for someone first
         self.last_check = 0.0
         self.last_reason = None
         self.helper = None
 
-    def start(self):
-        cmd = ["nice", "-n", "10", sys.executable, str(HERE / "maze.py"), "--play"]
+    def start(self, which: str | None = None):
+        self.which = which or next_saver(self.which)
+        script = AQUARIUM if self.which == "aquarium" else HERE / "maze.py"
+        cmd = ["nice", "-n", "10", sys.executable, str(script), "--play"]
         self.saver = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL)
-        log(f"started (pid {self.saver.pid})")
+        self.started = time.monotonic()
+        log(f"started the {self.which} (pid {self.saver.pid})")
 
     def stop(self, why: str):
         p, self.saver = self.saver, None
@@ -135,7 +157,7 @@ class Watch:
         self.helper = subprocess.Popen([str(IDLE), str(self.idle_s)], stdout=subprocess.PIPE, text=True)
         sel = selectors.DefaultSelector()
         sel.register(self.helper.stdout, selectors.EVENT_READ)
-        log(f"watching: the maze starts after {self.idle_s // 60} idle minutes")
+        log(f"watching: a screensaver starts after {self.idle_s // 60} idle minutes")
         while True:
             for _ in sel.select(timeout=5):
                 line = self.helper.stdout.readline()
@@ -154,9 +176,12 @@ class Watch:
             now = time.monotonic()
             if self.saver is not None:
                 if self.saver.poll() is not None:
-                    log(f"ended by itself (exit {self.saver.returncode})")
-                    self.saver = None
-                    self.ended_alone = True
+                    code, self.saver = self.saver.returncode, None
+                    log(f"the {self.which} ended by itself (exit {code})")
+                    if code and self.which == "aquarium" and now - self.started < 10:
+                        self.start("maze")
+                    else:
+                        self.ended_alone = True
                 elif locked():
                     self.stop("the screen was locked")
                     self.ended_alone = True
