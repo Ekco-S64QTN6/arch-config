@@ -6,8 +6,7 @@
 #   kaia-maze --watch   start a screensaver whenever the desktop is left idle, and
 #                       end it when someone comes back (kaia-maze.service runs this)
 #
-# KAIA_SAVER (default turns): the maze and the aquarium take turns; maze or aquarium
-# keeps to one.
+# KAIA_SAVER says which: aquarium (the default), maze, or turns.
 # KAIA_MAZE_IDLE_MIN (default 10): idle minutes before it starts.
 # KAIA_MAZE_FPS (default 30): frames a second.
 # KAIA_MAZE_LAYOUT (default mirror): span puts one view across both monitors.

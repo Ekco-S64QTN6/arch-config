@@ -3,8 +3,8 @@
 the moment someone comes back.
 
 There are two: KAIA // MAZE (maze.py) and KAIA // AQUARIUM (its own project,
-~/github/KaiaAquarium). KAIA_SAVER says which: `turns` (the default) has them take turns,
-`maze` or `aquarium` keeps to one. Without the aquarium, or if it fails to start, it is
+~/github/KaiaAquarium). KAIA_SAVER says which: `aquarium` (the default), `maze`, or `turns`
+to have them take turns. Without the aquarium, or if it fails to start, it is
 the maze.
 
 kaia-idle (kaia-idle.c, built by ./install.sh maze) asks KWin to say when nobody has
@@ -100,12 +100,10 @@ def screen_off_after() -> float | None:
 
 def next_saver(last: str | None) -> str:
     """Which one runs now, after `last`."""
-    want = os.environ.get("KAIA_SAVER", "turns").strip().lower()
-    if want == "maze" or not AQUARIUM.exists():
+    want = os.environ.get("KAIA_SAVER", "aquarium").strip().lower()
+    if want == "maze" or not AQUARIUM.exists() or (want == "turns" and last == "aquarium"):
         return "maze"
-    if want == "aquarium":
-        return "aquarium"
-    return "maze" if last == "aquarium" else "aquarium"
+    return "aquarium"
 
 
 class Watch:

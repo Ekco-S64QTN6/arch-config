@@ -19,8 +19,11 @@ class WhichOne(unittest.TestCase):
                 os.environ.pop("KAIA_SAVER", None)
             return W.next_saver(last)
 
-    def test_they_take_turns(self):
-        self.assertEqual([self.pick(None, l) for l in (None, "aquarium", "maze")], ["aquarium", "maze", "aquarium"])
+    def test_it_is_the_aquarium(self):
+        self.assertEqual([self.pick(None, l) for l in (None, "aquarium", "maze")], ["aquarium"] * 3)
+
+    def test_they_can_take_turns(self):
+        self.assertEqual([self.pick("turns", l) for l in (None, "aquarium", "maze")], ["aquarium", "maze", "aquarium"])
 
     def test_one_can_be_kept_to(self):
         self.assertEqual(self.pick("maze", "maze"), "maze")

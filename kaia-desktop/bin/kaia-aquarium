@@ -5,7 +5,7 @@
 #   kaia-aquarium --play    over both monitors, as the screensaver
 #   kaia-aquarium --log     what has turned up so far, with hints for the rest
 #
-# It is also started when the desktop is left idle, taking turns with the maze
-# (KAIA_SAVER in kaia-maze.service). ./install.sh maze sets that up.
+# It is also what starts when the desktop is left idle (KAIA_SAVER in kaia-maze.service
+# says which screensaver). ./install.sh maze sets that up.
 set -euo pipefail
 exec python3 "${KAIA_AQUARIUM:-$HOME/github/KaiaAquarium/kaia-aquarium.py}" "$@"

@@ -8,8 +8,8 @@ Type=exec
 ExecStart=%h/.local/bin/kaia-maze --watch
 # Minutes idle before one starts (systemctl --user edit kaia-maze to change).
 Environment=KAIA_MAZE_IDLE_MIN=10
-# Which one: turns, maze or aquarium.
-Environment=KAIA_SAVER=turns
+# Which one: aquarium, maze, or turns.
+Environment=KAIA_SAVER=aquarium
 Restart=on-failure
 RestartSec=10
 TimeoutStopSec=5
