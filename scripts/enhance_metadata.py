@@ -79,9 +79,10 @@ MIX_MINUTES = 20
 # What a song in one of the library's folders is, where nothing better says.
 FOLDER_GENRES = {
     "breaks & big beat": "Breakbeat", "disco": "Nu-Disco", "downtempo & trip-hop": "Downtempo",
-    "drum & bass": "Drum & Bass", "dubstep": "Dubstep", "folk": "Folk", "house": "House", "metal": "Metal",
+    "drum & bass": "Drum & Bass", "dubstep": "Dubstep", "electro": "Electro", "folk": "Folk", "house": "House", "metal": "Metal",
     "phonk": "Phonk", "pop & dance": "Pop", "rap": "Hip-Hop", "rock": "Rock", "synthpop & new wave": "Synthpop",
     "synthwave": "Synthwave", "techno": "Techno", "trance": "Trance", "trance classics": "Trance",
+    "uk garage": "UK Garage",
 }
 # YouTube's upload categories, which yt-dlp writes as the genre: they say nothing.
 NOT_GENRES = {"music", "entertainment", "people & blogs", "film & animation", "travel & events", "gaming", "comedy",
