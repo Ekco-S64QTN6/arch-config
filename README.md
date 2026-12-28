@@ -86,7 +86,7 @@ The backup drive is not in this list: the last one went back under warranty in D
 | `start_dashboard.sh` / `stop_dashboard.sh` | Bring up the KAIA desktop's services (OPS, cava, IRC) and Kaia through `kaia-bot`; the stop script hides the overlay and leaves Kaia running. |
 | `run_kaia.sh` | Starts Kaia through `kaia-bot` (which refuses a second bot on the same token) and follows her log. |
 | `restart_speech_dispatcher.sh` | Restarts speech-dispatcher, socket included. |
-| `drive-backup` (installed in `~/.local/bin`) | A second backup on Google Drive through `rclone`: Kaia's library mirrored, the private things packed, Pictures and Documents added to. What stays off Drive is listed in `~/.config/drive-backup/documents.exclude` |
+| `drive-backup` (installed in `~/.local/bin`) | A second backup on Google Drive through `rclone`: Kaia's library mirrored, the private things packed, Pictures and Documents added to. What stays off Drive is listed in `~/.config/drive-backup/documents.exclude`. Runs every Monday at 06:30 (`systemd-user/drive-backup.timer`), waits while a stream or a game is on, and says on the desktop when it failed; log in `~/.local/state/drive-backup.log` |
 | `kwin-wait-for-nvidia`, `mpv-single` (installed in `~/.local/bin`) | KWin waits for the NVIDIA render node before starting (`systemd-user/plasma-kwin_wayland.service.d/`); mpv reuses one window for every file opened. |
 | `kaia-panic-unlock.sh` | Undoes a Kaia security lockdown that cut the network: restores the real firewall, then NetworkManager. Run with sudo. |
 | `play-eq.sh` | One-click Project 1999: starts EverQuest through Lutris plus the [Ekco Parse](https://github.com/Ekco-S64QTN6/EkcoParse) click-through HUD, skipping either if already running. Placement comes from KWin window rules. |
@@ -117,6 +117,7 @@ cp -a scripts/*.sh ~/ && chmod 755 ~/*.sh
 cp -a systemd-user/* ~/.config/systemd/user/
 install -Dm755 scripts/kwin-wait-for-nvidia scripts/mpv-single scripts/drive-backup -t ~/.local/bin/
 systemctl --user daemon-reload && systemctl --user enable --now aur-guard.timer
+drive-backup login && systemctl --user enable --now drive-backup.timer   # once the restored files are back
 
 # the KAIA desktop (widgets, wallpaper, overlay, Kaia's units): see kaia-desktop/README.md
 kaia-desktop/install.sh

@@ -90,6 +90,9 @@ systemctl --user enable --now aur-guard.timer
 
 Verify: `systemctl --user list-timers aur-guard.timer`
 
+The weekly Google Drive backup is turned on last, when the restored files are back in place:
+`drive-backup login`, then `systemctl --user enable --now drive-backup.timer`.
+
 ---
 
 ## 5. System configuration — review each file first

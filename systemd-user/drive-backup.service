@@ -1,0 +1,8 @@
+[Unit]
+Description=Second backup on Google Drive
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/drive-backup --weekly
+Nice=19
+IOSchedulingClass=idle

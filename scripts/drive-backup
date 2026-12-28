@@ -1,26 +1,39 @@
 #!/bin/bash
-# drive-backup [--dry-run | login]: the third copy of what cannot be made again, on Google Drive (rclone remote "gdrive").
+# drive-backup [--dry-run | --weekly | login]: the third copy of what cannot be made again, on Google Drive (rclone remote "gdrive").
 #   Kaia's Knowledge Folder   her knowledge_base, mirrored; others can read it, so nothing private goes in,
 #                             and no folder or file whose name starts with _ or . (what she does not read herself)
 #   Backups/                  private: all of her knowledge_base, her memory, reports, voice model and dataset, the After Hours project
 #   Pictures, Documents       added to, never removed from
 # login: connects the Google account with your own key, the client_secret_….json that Google's console lets you download
 # (rclone's shared key is being retired and turns new sign-ins away), then makes the first backup.
+# --weekly: how the timer runs it. It waits while a stream, EverQuest or one of Kaia's sets is on, and a failure pops up
+# on the desktop.
 # What is replaced or removed on Drive goes to Drive's trash for 30 days. Passwords, tokens and cookies are never sent.
 set -uo pipefail
-R="${DRIVE_REMOTE:-gdrive:}"; RC="${RCLONE:-rclone}"; H="$HOME"; K="$H/github/Kaiacord"; A="$H/github/KaiaAfterHours"
+R="${DRIVE_REMOTE:-gdrive:}"; RC="${RCLONE:-rclone}"; H="$HOME"; K="$H/github/Kaiacord"
 DRY=(); [ "${1:-}" = "--dry-run" ] && DRY=(--dry-run)
 LOG="$H/.local/state/drive-backup.log"; mkdir -p "$(dirname "$LOG")"
 W=$(mktemp -d "$H/.cache/drive-backup.XXXX") || exit 1; trap 'rm -rf "$W"' EXIT
 FLAGS=(--transfers 6 --checkers 12 --stats-one-line --stats 30s -v "${DRY[@]}"); case "$R" in *:) FLAGS+=(--drive-skip-gdocs);; esac
-bad=0; say(){ echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+bad=0; unreached=0; say(){ echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
 step(){ local n="$1"; shift; if "$RC" "$@" "${FLAGS[@]}" >"$W/out" 2>&1; then say "ok      $n: $(grep -aE 'Transferred|, ETA' "$W/out" | tail -1 | sed 's/.*INFO *: *//')"; else bad=1; say "FAILED  $n: $(grep -aE 'ERROR|Failed|CRITICAL' "$W/out" | tail -1 | cut -c1-200)"; fi; }
 pack(){ local out="$1"; shift; tar --warning=no-file-changed -I 'zstd -T2 -9' -cf "$W/pack/$out" "$@"; local rc=$?; [ $rc -le 1 ] && zstd -tq "$W/pack/$out" && return 0; bad=1; rm -f "$W/pack/$out"; say "FAILED  packing $out"; }
 
 command -v "$RC" >/dev/null || { say "FAILED  rclone is not installed"; exit 1; }
+if [ "${1:-}" = --weekly ]; then
+  # the last word in her log: music started, a set ended, or she started again
+  playing(){ [ "$(awk '/ACTION: (\[records\] now playing|\[music\] .* started in )/{p=1} /ACTION: \[(records\] set|music\] session) ended|SUCCESS: Unified logging system initialized/{p=0} END{print p+0}' "$K/logs/kaiacord.log" 2>/dev/null)" = 1 ]; }
+  busy(){ pgrep -x obs >/dev/null || pgrep -f 'eqgame\.exe' >/dev/null || playing; }
+  trap 'rc=$?; rm -rf "$W"; [ $rc = 0 ] || notify-send -u critical -a "Drive backup" "The weekly Google Drive backup did not finish" "$(grep -a FAILED "$LOG" | tail -1 | cut -c1-200)"' EXIT
+  for ((i = 0; ; i++)); do                                          # every 5 minutes, for a day at most
+    if ! busy; then "$RC" lsd "$R" >/dev/null 2>&1 && break; [ $((++unreached)) -lt 12 ] || break; fi
+    [ "$i" -lt 288 ] || { say "FAILED  the computer was busy for a whole day, nothing sent"; exit 1; }
+    sleep "${DRIVE_BACKUP_WAIT:-300}"
+  done
+fi
 if [ "${1:-}" = login ]; then
   key="$H/.config/rclone/google-key.json"; mkdir -p "${key%/*}"
-  new=$(ls -t "$H"/Downloads/client_secret_*.json 2>/dev/null | head -1); [ -n "$new" ] && mv "$new" "$key" && chmod 600 "$key"
+  new=$(find "$H/Downloads" -maxdepth 1 -name 'client_secret_*.json' -printf '%T@ %p\n' | sort -rn | head -1 | cut -d' ' -f2-); [ -n "$new" ] && mv "$new" "$key" && chmod 600 "$key"
   [ -s "$key" ] || { echo "No client_secret_….json in Downloads yet: press \"Download JSON\" when Google shows the new key, then run this again."; exit 1; }
   mapfile -t id < <(python3 -I -c 'import json,sys; k=json.load(open(sys.argv[1]))["installed"]; print(k["client_id"]); print(k["client_secret"])' "$key" 2>/dev/null)
   [ ${#id[@]} = 2 ] || { echo "That key is not of the type \"Desktop app\". Make a new one of that type, download it, and run this again."; rm -f "$key"; exit 1; }
@@ -30,6 +43,8 @@ if [ "${1:-}" = login ]; then
   echo "Connected. The first backup starts now."
 fi
 "$RC" lsd "$R" >/dev/null 2>&1 || { say "FAILED  cannot reach Google Drive (rclone config reconnect gdrive:)"; exit 1; }
+
+exec 9>"$H/.cache/drive-backup.lock"; flock -n 9 || { say "FAILED  another drive-backup is running"; exit 1; }
 
 # An empty folder here must never empty the copy there. The first mirror replaces an old copy; later ones remove little.
 n=$(find "$K/knowledge_base" -name '[._]?*' -prune -o -type f -print | wc -l); short=""; ONCE="$H/.local/state/drive-backup.mirrored"
@@ -54,4 +69,4 @@ L="$K/finetune/output/kaia_lora_serving_r10"; [ -d "$L" ] && step "voice model" 
 step "pictures" copy "$H/Pictures" "${R}Pictures" --exclude "/backup_generated/**"
 NOT="$H/.config/drive-backup/documents.exclude"                     # what stays on this machine; without the list, nothing goes
 if [ -s "$NOT" ]; then step "documents" copy "$H/Documents" "${R}Documents" --exclude-from "$NOT"; else bad=1; say "FAILED  documents: $NOT is missing, not sent"; fi
-[ "$bad" = 0 ] && say "done    all of it" || say "done    with failures, see above"; exit "$bad"
+if [ "$bad" = 0 ]; then say "done    all of it"; else say "done    with failures, see above"; fi; exit "$bad"
