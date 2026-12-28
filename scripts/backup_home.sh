@@ -78,7 +78,6 @@ if check_mount "$SDB2" "The backup drive"; then
     --exclude=/var/cache/pacman/pkg \
     --exclude="$HOME/.cache" \
     --exclude="$HOME/Games" \
-    --exclude="$HOME/Offline" \
     --exclude="$HOME/kaia-copies" \
     --exclude="$HOME/venv" \
     --exclude='/home/*/github/*/venv' \
