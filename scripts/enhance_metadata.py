@@ -678,13 +678,14 @@ def kick_tempo(audio, rate: int = 44100) -> float | None:
 
 def heard_in_threes(bpm: float, chosen: int, genre: str, filename: str, audio) -> int:
     """The tempo, where the tracker heard two thirds of it (93 for 140, or that doubled): `chosen` fits the
-    genre at no octave, and the kick drum plays at three halves or three quarters of what was heard."""
+    genre at no octave, and the kick drum plays near the genre's tempo, at three halves or three quarters
+    of what was heard. A slower record with a kick in triplets keeps its own."""
     target_range = get_target_bpm_range(genre, filename)
     if not target_range or target_range[0] <= chosen <= target_range[1]:
         return chosen
     kick = kick_tempo(audio)
     for real in (bpm * 1.5, bpm * 0.75):
-        if kick and abs(real / kick - 1) < 0.01:
+        if kick and abs(real / kick - 1) < 0.01 and target_range[0] - 12 <= real <= target_range[1] + 12:
             return round(real)
     return chosen
 
