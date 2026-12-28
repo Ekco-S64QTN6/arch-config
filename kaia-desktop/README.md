@@ -35,6 +35,31 @@ g++, OpenMP, pkg-config, Cairo, libwebp, ffmpeg and the local recording.
 The files under `intro/` still render the original movies. The profile
 switcher is independent of the general desktop installer.
 
+The turn in `astra/signal.cpp` uses the 917 × 840 codec portrait. Its depth
+sections follow the hair, brow, nose, jaw and neck. The orthographic camera
+preserves the original proportions when Kaia looks straight ahead. To check
+changes, look at the left monitor at 9.7, 10.5 and 11.8 seconds and the
+right monitor at 12.4 and 13.7 seconds.
+
+### Desktop trailer
+
+`./trailer/render.sh` builds a local 1080p, 30 fps MP4 in
+`~/Videos/Kaia-Desktop-Trailer.mp4`. Pass a fresh output filename for a
+second cut. The trailer opens with Astra, follows the skyline into the
+desktop and has chapters for the widgets, six projects and both screensavers.
+It uses the same local copy of *Angel* from 6.50 seconds, with a single
+fade at the end of the trailer. Keep the scored cut local.
+
+The render uses this machine’s staged Astra movie and wallpapers, the
+`desktop-sample.png` and `Kaia.mp4` Core previews in the rice folder, Qt 6
+with the Plasma QML modules, Maple Mono, Adwaita Sans, ffmpeg, Pillow,
+NumPy, SciPy and the intro fonts. Keep the six project checkouts and
+KaiaAquarium beside arch-config. The browser capture uses Playwright and
+Chromium from the KaiaStrudel environment. It runs the local front ends
+with sample readings and fictional chat. No live bot or radio is needed.
+Aquarium and Maze render from their own code. The temporary frame
+folders are removed when the script exits.
+
 ## Layout and services
 
 The KDE Plasma desktop in Kaia's colours, in place of the four-terminal grid

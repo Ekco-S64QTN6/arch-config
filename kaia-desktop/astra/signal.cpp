@@ -202,36 +202,116 @@ struct Layer {
         glow(cx,horizon,220,0xe8ffe2,.36,.032);
         rain(t,458+right,.86);
     }
-    // Project independent samples along an approximate face surface. Aperture
-    // sweep resolves the hair, cheekbones, brow and nose from a cloud of points.
+    // Horizontal sections of the 917 x 840 codec portrait, in source pixels.
+    // z is measured forward from the ear plane. Keep the orbits shallow and
+    // give the bridge, nasal wings, lips and jaw their own profiles. The last
+    // three columns belong to the bob, which continues past the jaw.
+    static double depth(double x,double y){
+        static constexpr double radius[]={0,20,40,60,80,110,140,165,190,225,265,320};
+        struct Section { double y,z[12]; };
+        static constexpr Section rows[]={
+            { 40,{ 52, 50, 48, 46, 42, 36, 30, 24, 16,  9,  0, -8}},
+            {115,{165,165,164,161,157,146,128,103, 74, 38,  8, -4}},
+            {205,{198,199,203,206,204,194,173,155,128, 86, 24, -5}},
+            {280,{183,183,183,197,207,196,180,155,127, 90, 30, -4}},
+            {321,{179,176,174,171,169,163,158,153,127, 86, 26, -8}},
+            {365,{179,163,151,149,148,139,126,141,123, 79, 22,-10}},
+            {404,{200,171,157,154,152,147,128,107,115, 78, 20,-12}},
+            {438,{225,191,163,158,153,144,123, 96,103, 75, 17,-12}},
+            {456,{234,212,176,162,154,139,113, 85, 93, 70, 14,-12}},
+            {473,{211,199,177,161,151,136,106, 73, 80, 63, 11,-13}},
+            {493,{182,179,168,160,149,131, 97, 61, 67, 55,  7,-15}},
+            {524,{191,187,172,153,142,121, 83, 46, 50, 42,  1,-15}},
+            {540,{187,182,169,150,138,114, 74, 36, 37, 32, -3,-15}},
+            {552,{190,185,168,149,136,110, 68, 32, 30, 26, -6,-15}},
+            {578,{172,170,161,145,128, 95, 53, 23, 22, 17,-10,-15}},
+            {610,{179,175,161,138,111, 73, 38, 18, 16, 10,-14,-15}},
+            {641,{148,145,130,110, 89, 56, 28, 16, 11,  6,-14,-15}},
+            {681,{ 62, 60, 56, 49, 35, 20, 10,  4,  0,  0,  0,  0}},
+            {840,{}}
+        };
+        int i=0,j=0;
+        while(i<10 && x>radius[i+1])++i;
+        while(j+2<int(size(rows)) && y>rows[j+1].y)++j;
+        auto section=[&](int k){
+            double f=sat((x-radius[i])/(radius[i+1]-radius[i]));
+            return rows[k].z[i]*(1-f)+rows[k].z[i+1]*f;
+        };
+        double v=ease(rows[j].y,rows[j+1].y,y);
+        return section(j)*(1-v)+section(j+1)*v;
+    }
     void transmission(double t,double cx,double cy,double scale,double turn,double reveal){
-        Random g{456};
         cairo_surface_flush(surface);
-        double co=cos(turn),si=sin(turn);
-        for(int j=0;j<ph;j+=2)for(int i=0;i<pw;i++){
-            auto p=portrait+4*(j*pw+i);
-            if(p[3]<64)continue;
-            double x=i-pw*.493,y=j-ph*.463;
-            double u=x/198,v=y/259;
-            double z=145*sqrt(max(0.,1.-u*u-v*v))+
-                56*exp(-sq(x/38)-sq((y-66)/79))-26*exp(-sq((abs(x)-81)/44)-sq((y+19)/31));
-            double loose=ease(reveal-.16,reveal+.18,j/double(ph));
-            double d=loose*460+1.2,scatter=g()-.5;
-            double k=scale*940/(1000+x*si-z*co+d*scatter);
-            int X=int(cx+(x*co+z*si+d*(g()-.5))*k);
-            int Y=int(cy+(y+d*(g()-.5))*k);
-            if(X<1||X>=W-2||Y<1||Y>=H-2)continue;
-            double light=sq((.33*p[0]+.6*p[1]+.07*p[2])/191.)*(.57+g()*.72);
-            light*=1+1.42*exp(-sq((j-reveal*ph)/20));
-            if(scatter>.475)light*=2;
-            double f=light*(1-loose*.68);
-            int r=int(f*143),b=int(f*219),a=int(f*284);
-            double eye=sq((abs(x)-80)/10)+sq((y+22+x*.037)/8);
-            if(eye<1.4){double e=exp(-sq((eye-.64)*3.4));r+=248*e;b+=75*e;a+=160*e;}
-            for(int n=0;n<2;n++)for(int m=0;m<2;m++){
-                auto &q=buf[(Y+n)*W+X+m];
-                double gain=(m?.39:1)*(n?.44:1);
-                q=min(255,int((q&255)+gain*b))|(min(255,int((q>>8&255)+gain*a))<<8)|(min(255,int((q>>16&255)+gain*r))<<16);
+        // Yaw about the neck with an orthographic lens. At zero yaw every
+        // texel returns exactly to the portrait, regardless of its depth.
+        auto project=[&](double x,double y,double co,double si){
+            return cx+scale*(x*co+depth(abs(x),y)*si);
+        };
+        double sweep=reveal*ph;
+        for(int Y=0;Y<H;Y++){
+            double y=(Y-cy)/scale+389;
+            if(y<0||y>=ph-1)continue;
+            double a=turn*ease(747,615,y),co=cos(a),si=sin(a);
+            double resolved=(1-ease(sweep-65,sweep+65,y))*ease(839,763,y);
+            if(resolved<=0)continue;
+            double scan=1+.035*cos(1.45*Y-7*t)+.45*exp(-sq((y-sweep)/29));
+            int j=int(y);
+            double fy=y-j;
+            // Rasterize horizontal strips in texture order. Sample at
+            // screen density, so turning cannot concentrate or thin the light.
+            double L=project(-452,y,co,si);
+            for(int i=0;i<pw-1;i+=2){
+                double R=project(i+2-452,y,co,si);
+                for(int X=max(0,int(ceil(L)));X<min(W,int(ceil(R)));X++){
+                    double u=i+2*(X-L)/(R-L);
+                    int k=int(u);
+                    if(k>=pw-1)continue;
+                    auto p=portrait+4*(j*pw+k);
+                    double fx=u-k;
+                    auto sample=[&](int c){
+                        auto q=p+4*pw+c;
+                        return ((1-fx)*p[c]+fx*p[c+4])*(1-fy)+((1-fx)*q[0]+fx*q[4])*fy;
+                    };
+                    double alpha=sample(3)/255*resolved;
+                    if(alpha<.005)continue;
+                    double x=u-452;
+                    double l=(.29*sample(0)+.61*sample(1)+.10*sample(2))/212;
+                    l=(.24*l+.76*l*l)*scan*(1-.66*si*x/210);
+                    // Both irises follow the same surface as the lids.
+                    double r2=sq((x<0?x+79:x-80)/14)+sq((y-(x<0?367.6:362))/11);
+                    if(l>.62)l=.62+(l-.62)/(1+2.1*(l-.62));
+                    double iris=r2<1.3?.82*exp(-sq((r2-.60)*5.4)):0;
+                    double glint=r2<1.3?exp(-sq((abs(x+4)-80)/2.2)-sq((y-(x<0?364:358))/2)):0;
+                    auto &q=buf[Y*W+X];
+                    auto channel=[&](int shift,double value){
+                        return U(min(255.,(1-alpha)*(q>>shift&255)+alpha*value))<<shift;
+                    };
+                    q=channel(16,5+121*l*l+226*iris+222*glint) |
+                      channel(8,10+228*l+122*iris+251*glint) |
+                      channel(0,11+191*l+49*iris+242*glint);
+                }
+                L=R;
+            }
+        }
+        // Only the moving scan boundary breaks up into luminous particles.
+        for(int j=0;j<ph;j+=2){
+            Random g{456u+U(j)*7763};
+            double a=turn*ease(747,615,j),co=cos(a),si=sin(a);
+            double loose=ease(sweep-78,sweep+146,j);
+            if(loose==0)continue;
+            double d=loose*395+1,beam=loose*(1-loose)*4;
+            for(int i=0;i<pw;i++){
+                auto p=portrait+4*(j*pw+i);
+                if(p[3]<64)continue;
+                int X=int(project(i-452,j,co,si)+d*(g()-.5));
+                int Y=int(cy+(j-389)*scale+d*(g()-.5));
+                double f=(.12*loose+1.9*beam)*(.25+1.5*g())*sq((.33*p[0]+.6*p[1]+.07*p[2])/191.);
+                if(X<0||X>=W-1||Y<0||Y>=H-1)continue;
+                for(int n=0;n<2;n++)for(int m=0;m<2;m++){
+                    auto &q=buf[(Y+n)*W+X+m];
+                    double gain=f*(m?.39:1)*(n?.44:1);
+                    q=min(255,int((q&255)+gain*219))|(min(255,int((q>>8&255)+gain*284))<<8)|(min(255,int((q>>16&255)+gain*143))<<16);
+                }
             }
         }
         cairo_surface_mark_dirty(surface);
@@ -270,7 +350,7 @@ struct Layer {
             }else{
                 lens(cx,501,1.74,t,.02,0);
                 rect(0,0,W,H,0x010608,.78);
-                transmission(t,cx,513,1.32+.51*u,-.41+.61*u,(t-8)*.48);
+                transmission(t,cx,542,1.31+.21*u,-.31+.56*ease(8.95,12.06,t),(t-8)*.48);
                 double y=(t-8)*523;
                 if(y>0&&y<H)pin(cx,y,jade,.75,18);
             }
@@ -279,7 +359,7 @@ struct Layer {
             rect(0,0,W,H,0x000707);
             double u=ease(12.06,14.94,t);
             if(side){
-                transmission(t,cx,516,1.2-.19*u,.2-.22*u,1.34-1.76*ease(13.7,15.37,t));
+                transmission(t,cx,516,1.23-.18*u,.25-.29*u,1.34-1.76*ease(13.7,15.37,t));
             }else{
                 lens(cx,540,1.8-.52*u,t,.7-u*.55,.27*(1-u));
                 rect(0,0,W,H,0x020809,.76);
@@ -336,7 +416,11 @@ int main(int argc,char **argv){
     ifstream f("portrait/kaia_codec.webp",ios::binary);
     vector<unsigned char> data((istreambuf_iterator<char>(f)),{});
     portrait=WebPDecodeRGBA(data.data(),data.size(),&pw,&ph);
-    if(!portrait)return 2;
+    if(!portrait||pw!=917||ph!=840){
+        fprintf(stderr,"Expected the 917 x 840 Kaia codec portrait.\n");
+        WebPFree(portrait);
+        return 2;
+    }
     if(string(argv[1])=="png"){
         for(int side=0;side<2;side++){
             Layer l;double t=atof(argv[2]);l.shoot(t,side,t<0);
