@@ -655,6 +655,40 @@ def choose_bpm_candidate(bpm: float, genre: str, filename: str = "") -> int:
     return min(candidates, key=distance)
 
 
+def kick_tempo(audio, rate: int = 44100) -> float | None:
+    """The tempo of the kick drum's own spacing between 110 and 180, the median of six places in the record."""
+    import numpy as np
+    window, hop, step = 512, 128, 4
+    found = []
+    for start in (60, 90, 120, 180, 240, 270):
+        part = np.asarray(audio[start * rate:(start + 60) * rate:step])
+        if len(part) < 30 * rate // step:
+            continue
+        frames = np.lib.stride_tricks.sliding_window_view(part, window)[::hop] * np.hanning(window)
+        low = np.log1p(50 * np.abs(np.fft.rfft(frames))[:, 1:8]).sum(1)
+        rise = np.maximum(0, np.diff(low))
+        rise -= rise.mean()
+        size = 2 ** 19
+        strength = np.abs(np.fft.rfft(rise * np.hanning(len(rise)), size))
+        at = np.fft.rfftfreq(size, step * hop / rate) * 60
+        tempos = np.arange(110, 180, 0.05)
+        found.append(float(tempos[sum(np.interp(tempos * k, at, strength) for k in (1, 2, 4)).argmax()]))
+    return float(np.median(found)) if found else None
+
+
+def heard_in_threes(bpm: float, chosen: int, genre: str, filename: str, audio) -> int:
+    """The tempo, where the tracker heard two thirds of it (93 for 140, or that doubled): `chosen` fits the
+    genre at no octave, and the kick drum plays at three halves or three quarters of what was heard."""
+    target_range = get_target_bpm_range(genre, filename)
+    if not target_range or target_range[0] <= chosen <= target_range[1]:
+        return chosen
+    kick = kick_tempo(audio)
+    for real in (bpm * 1.5, bpm * 0.75):
+        if kick and abs(real / kick - 1) < 0.01:
+            return round(real)
+    return chosen
+
+
 def analyze_audio_essentia(
     file_path: Path,
     genre: str,
@@ -668,6 +702,7 @@ def analyze_audio_essentia(
         rhythm_extractor = es.RhythmExtractor2013(method="multifeature")
         bpm_val, _, confidence, _, _ = rhythm_extractor(audio)
         bpm = choose_bpm_candidate(float(bpm_val), genre, filename)
+        bpm = heard_in_threes(float(bpm_val), bpm, genre, filename, audio)
 
         key_extractor = es.KeyExtractor(profileType="edma")
         key, scale, strength = key_extractor(audio)
