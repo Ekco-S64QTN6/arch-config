@@ -156,7 +156,7 @@ def weather() -> dict:
 
 NODES = ("node1", "node2", "node3", "node4")
 #: What Kaia named them. A board without a name here goes by its own.
-NAMES = {"node1": "gatekeeper", "node2": "weaver", "node3": "echo"}
+NAMES = {"node1": "gatekeeper", "node2": "weaver", "node3": "echo", "node4": "dreamer"}
 #: The desktop's own port to their switch, and the address its dnsmasq answers on.
 PI_PORT, PI_GATEWAY = "eno1", "10.0.0.1"
 PI_USER = os.environ.get("KAIA_PI_USER", "ekco")
