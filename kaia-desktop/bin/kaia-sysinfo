@@ -155,6 +155,8 @@ def weather() -> dict:
 # ── the Raspberry Pis (~/Downloads/raspberry_pi_cluster.md) ──────────────────
 
 NODES = ("node1", "node2", "node3", "node4")
+#: What Kaia named them. A board without a name here goes by its own.
+NAMES = {"node1": "gatekeeper", "node2": "weaver", "node3": "echo"}
 #: The desktop's own port to their switch, and the address its dnsmasq answers on.
 PI_PORT, PI_GATEWAY = "eno1", "10.0.0.1"
 PI_USER = os.environ.get("KAIA_PI_USER", "ekco")
@@ -260,6 +262,7 @@ def cluster() -> dict:
         pass
     for n in nodes:
         n.pop("ticks", None)
+        n["label"] = NAMES.get(n["name"], n["name"])
     return {"link": link, "nodes": nodes, "at": time.time()}
 
 

@@ -187,7 +187,7 @@ Item {
         Text {
             id: who
             y: 6
-            text: String(bd.node.name || "").toUpperCase(); color: bd.hue
+            text: String(bd.node.label || bd.node.name || "").toUpperCase(); color: bd.hue
             font { family: T.mono; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1.2 }
         }
         Text {

@@ -37,6 +37,12 @@ class Reading(unittest.TestCase):
                     mock.patch.object(info.subprocess, "run", return_value=mock.Mock(stdout="")):
                 self.assertEqual(info._node("node2", {})["state"], state)
 
+    def test_a_board_goes_by_the_name_she_gave_it(self):
+        with mock.patch.object(info, "_address", return_value=None), \
+                mock.patch.object(info, "RUNTIME", pathlib.Path("/nonexistent")), \
+                mock.patch.object(info, "NAMES", {"node1": "one"}):
+            self.assertEqual([n["label"] for n in info.cluster()["nodes"]], ["one", "node2", "node3", "node4"])
+
 
 if __name__ == "__main__":
     unittest.main()

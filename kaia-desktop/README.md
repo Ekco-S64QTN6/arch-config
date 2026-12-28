@@ -81,7 +81,8 @@ The left monitor's widgets read KAIA // OPS (`kaia-ops.service`,
 `kaia-sysinfo` (read-only: /proc, systemctl's status, her weather cache).
 
 **The Raspberry Pis** are the last row of TELEMETRY: heat, load, memory and the
-last quarter of an hour of each, every 10 s (`kaia-sysinfo cluster`). A board is
+last quarter of an hour of each, every 10 s (`kaia-sysinfo cluster`). They go by
+the names Kaia gave them (`NAMES` in that script). A board is
 found by its name, whatever address it was given, and read over SSH with the
 login's own key: nothing is installed on it. **online** with no numbers means
 the key has not been unlocked since the last boot (use SSH once); **no answer**,
