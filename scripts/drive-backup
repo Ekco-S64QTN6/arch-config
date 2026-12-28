@@ -1,0 +1,44 @@
+#!/bin/bash
+# drive-backup [--dry-run]: the third copy of what cannot be made again, on Google Drive (rclone remote "gdrive").
+#   Kaia's Knowledge Folder   her knowledge_base, mirrored; others can read it, so nothing private goes in,
+#                             and no folder or file whose name starts with _ or . (what she does not read herself)
+#   Backups/                  private: all of her knowledge_base, her memory, reports, voice model and dataset, the After Hours project
+#   Pictures, Documents       added to, never removed from
+# What is replaced or removed on Drive goes to Drive's trash for 30 days. Passwords, tokens and cookies are never sent.
+set -uo pipefail
+R="${DRIVE_REMOTE:-gdrive:}"; RC="${RCLONE:-rclone}"; H="$HOME"; K="$H/github/Kaiacord"; A="$H/github/KaiaAfterHours"
+DRY=(); [ "${1:-}" = "--dry-run" ] && DRY=(--dry-run)
+LOG="$H/.local/state/drive-backup.log"; mkdir -p "$(dirname "$LOG")"
+W=$(mktemp -d "$H/.cache/drive-backup.XXXX") || exit 1; trap 'rm -rf "$W"' EXIT
+FLAGS=(--transfers 6 --checkers 12 --stats-one-line --stats 30s -v "${DRY[@]}"); case "$R" in *:) FLAGS+=(--drive-skip-gdocs);; esac
+bad=0; say(){ echo "$(date '+%F %T') $*" | tee -a "$LOG"; }
+step(){ local n="$1"; shift; if "$RC" "$@" "${FLAGS[@]}" >"$W/out" 2>&1; then say "ok      $n: $(grep -aE 'Transferred|, ETA' "$W/out" | tail -1 | sed 's/.*INFO *: *//')"; else bad=1; say "FAILED  $n: $(grep -aE 'ERROR|Failed|CRITICAL' "$W/out" | tail -1 | cut -c1-200)"; fi; }
+pack(){ local out="$1"; shift; tar --warning=no-file-changed -I 'zstd -T2 -9' -cf "$W/pack/$out" "$@"; local rc=$?; [ $rc -le 1 ] && zstd -tq "$W/pack/$out" && return 0; bad=1; rm -f "$W/pack/$out"; say "FAILED  packing $out"; }
+
+command -v "$RC" >/dev/null || { say "FAILED  rclone is not installed"; exit 1; }
+"$RC" lsd "$R" >/dev/null 2>&1 || { say "FAILED  cannot reach Google Drive (rclone config reconnect gdrive:)"; exit 1; }
+
+# An empty folder here must never empty the copy there. The first mirror replaces an old copy; later ones remove little.
+n=$(find "$K/knowledge_base" -name '[._]?*' -prune -o -type f -print | wc -l); short=""; ONCE="$H/.local/state/drive-backup.mirrored"
+for d in books:12 documents:60 kaia_dreams:400 news:400 transcripts:70 user_logs:400; do
+  [ "$(find "$K/knowledge_base/${d%:*}" -type f 2>/dev/null | wc -l)" -ge "${d#*:}" ] || short="$short ${d%:*}"; done
+[ -s "$K/knowledge_base/kaia_persona.md" ] || short="$short persona"
+MOST=(); [ -e "$ONCE" ] && MOST=(--max-delete 200)
+if [ -z "$short" ]; then was=$bad; bad=0
+  step "knowledge folder ($n files)" sync "$K/knowledge_base" "${R}Kaia's Knowledge Folder" --checksum "${MOST[@]}" --exclude "[._]*/**" --exclude "[._]*"
+  [ "$bad" = 0 ] && [ ${#DRY[@]} = 0 ] && [ "$R" = gdrive: ] && touch "$ONCE"; bad=$((bad | was))
+else bad=1; say "FAILED  knowledge folder: too few files here in$short, not sent"; fi
+
+mkdir -p "$W/pack"
+pack kaia-knowledge.tar.zst -C "$K" --exclude=knowledge_base/.test knowledge_base
+pack kaia-memory.tar.zst -C "$K" --exclude=memory/rag_storage --exclude='memory/records/*/*' --exclude=memory/x_cookies.json --exclude='*token*.json' --exclude='*.lock' memory config/kaia.yaml
+pack kaia-reports.tar.zst -C "$K" --exclude=docs/reports/reference/sound-of-vinyl-2026-12-25 docs/reports
+pack kaia-dataset.tar.zst -C "$K" finetune/dataset
+pack after-hours.tar.zst -C "$H/github" --exclude=__pycache__ --exclude=KaiaAfterHours/shows/kc --exclude=KaiaAfterHours/shows/crate --exclude=KaiaAfterHours/shows/out/'*.wav' --exclude=KaiaAfterHours/voice/final/'*.flac' --exclude=KaiaAfterHours/voice/{uvc,hf,cb,st2} \
+  --exclude=KaiaAfterHours/art/{klein,env,mask.onnx} --exclude=KaiaAfterHours/sing/{new,env,models,stems,out,sung} KaiaAfterHours
+ls "$W"/pack/*.zst >/dev/null 2>&1 && step "memory, reports, dataset, After Hours ($(du -sh "$W/pack" | cut -f1))" copy "$W/pack" "${R}Backups"
+L="$K/finetune/output/kaia_lora_serving_r10"; [ -d "$L" ] && step "voice model" copy "$L" "${R}Backups/kaia_lora_serving_r10" --exclude "checkpoint-*/**"
+step "pictures" copy "$H/Pictures" "${R}Pictures" --exclude "/backup_generated/**"
+NOT="$H/.config/drive-backup/documents.exclude"                     # what stays on this machine; without the list, nothing goes
+if [ -s "$NOT" ]; then step "documents" copy "$H/Documents" "${R}Documents" --exclude-from "$NOT"; else bad=1; say "FAILED  documents: $NOT is missing, not sent"; fi
+[ "$bad" = 0 ] && say "done    all of it" || say "done    with failures, see above"; exit "$bad"
