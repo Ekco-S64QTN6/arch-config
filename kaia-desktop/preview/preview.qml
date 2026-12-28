@@ -19,8 +19,8 @@ Window {
     Image { anchors.fill: parent; source: win.wallpaper; fillMode: Image.PreserveAspectCrop }
 
     Core.CoreView      { x: 16;   y: 16;  width: 512; height: 1008 }
-    Tele.TelemetryView { x: 1344; y: 16;  width: 560; height: 352 }
-    Media.MediaView    { x: 1344; y: 384; width: 560; height: 256 }
+    Tele.TelemetryView { x: 1344; y: 16;  width: 560; height: 416 }
+    Media.MediaView    { x: 1344; y: 448; width: 560; height: 192 }
     Chat.ChatterView   { x: 1344; y: 656; width: 560; height: 368 }
 
     Timer {

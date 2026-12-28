@@ -14,6 +14,6 @@ PlasmoidItem {
         Layout.minimumWidth: 420
         Layout.minimumHeight: 170
         Layout.preferredWidth: 560
-        Layout.preferredHeight: 256
+        Layout.preferredHeight: 192
     }
 }

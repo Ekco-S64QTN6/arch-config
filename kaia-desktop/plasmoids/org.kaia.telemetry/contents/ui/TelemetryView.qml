@@ -5,11 +5,11 @@ import "Theme.js" as T
 
 // KAIA // TELEMETRY: the machine she runs on, live from ksystemstats. Four
 // tiles (a reading, its detail, its last 90 s), every thread, the I/O rates
-// with their history, and a footer of the slow numbers.
+// with their history, the slow numbers, and the four Raspberry Pis.
 Item {
     id: tele
     implicitWidth: 560
-    implicitHeight: 336
+    implicitHeight: 416
     property real glass: T.glass
 
     Sensors.Sensor { id: cpu;     sensorId: "cpu/all/usage";               updateRateLimit: 1000 }
@@ -37,6 +37,8 @@ Item {
     Sensors.Sensor { id: load5;   sensorId: "cpu/loadaverages/loadaverage5";  updateRateLimit: 5000 }
     Sensors.Sensor { id: load15;  sensorId: "cpu/loadaverages/loadaverage15"; updateRateLimit: 5000 }
     Sensors.Sensor { id: uptime;  sensorId: "os/system/uptime";            updateRateLimit: 30000 }
+
+    Exec { id: pis; command: "$HOME/.local/bin/kaia-sysinfo cluster"; interval: 10000 }
 
     function n(v) { return (v === undefined || v === null || isNaN(v)) ? 0 : v }
     function gb(b) { return (n(b) / 1073741824).toFixed(1) }
@@ -167,6 +169,53 @@ Item {
         }
     }
 
+    // One Raspberry Pi: whether it is there, its heat, load and memory, and
+    // its last quarter of an hour. Trouble with its power takes the line below.
+    component Board: Item {
+        id: bd
+        property var node: ({})
+        readonly property string state_: node.state || "off"
+        readonly property bool up: state_ === "up"
+        readonly property int power: tele.n(node.throttled)
+        readonly property color hue: up ? T.green : state_ === "locked" ? T.yellow : state_ === "lost" ? T.red : T.dim
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        Layout.preferredWidth: 1
+
+        Rectangle { width: parent.width; height: 1; color: T.line }
+        Rectangle { width: 18; height: 2; color: bd.hue; opacity: bd.state_ === "off" ? 0.5 : 1 }
+        Text {
+            id: who
+            y: 6
+            text: String(bd.node.name || "").toUpperCase(); color: bd.hue
+            font { family: T.mono; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 1.2 }
+        }
+        Text {
+            anchors { right: parent.right; baseline: who.baseline }
+            visible: bd.up
+            text: tele.n(bd.node.temp).toFixed(0) + "°C"
+            // It slows itself down at 80.
+            color: bd.node.temp >= 80 ? T.red : bd.node.temp >= 70 ? T.orange : T.text
+            font { family: T.mono; pixelSize: 11 }
+        }
+        Text {
+            id: say
+            anchors { left: parent.left; right: parent.right; top: who.bottom; topMargin: 1 }
+            elide: Text.ElideRight
+            text: !bd.up ? (bd.state_ === "locked" ? "online" : bd.state_ === "lost" ? "no answer" : "offline")
+                : bd.power & 1 ? "LOW POWER" : bd.power & 14 ? "SLOWED DOWN"
+                : "cpu " + tele.n(bd.node.cpu).toFixed(0) + "% ram " + tele.n(bd.node.mem).toFixed(0) + "%"
+            color: bd.power & 15 ? T.red : bd.state_ === "lost" ? T.red : bd.up ? T.mid : T.dim
+            font { family: T.mono; pixelSize: 10 }
+        }
+        Spark {
+            anchors { left: parent.left; right: parent.right; top: say.bottom; topMargin: 3; bottom: parent.bottom }
+            interval: pis.interval
+            value: tele.n(bd.node.cpu); tint: T.green
+            opacity: bd.up ? 1 : 0.35
+        }
+    }
+
     KaiaPanel {
         glass: tele.glass
         anchors.fill: parent
@@ -267,6 +316,18 @@ Item {
                     frac: tele.n(load1.value) / Math.max(1, tele.n(cpuN.value))
                 }
                 Stat { name: "UP"; value: tele.upFor(uptime.value) }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Layout.preferredHeight: 62
+                Layout.maximumHeight: 62
+                spacing: 14
+                Repeater {
+                    // By place, not by reading, so each board keeps its history.
+                    model: 4
+                    Board { node: pis.value && pis.value.nodes[index] || ({ name: "node" + (index + 1) }) }
+                }
             }
         }
     }

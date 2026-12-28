@@ -49,7 +49,7 @@ function panelRoom(screen) {
 var r = screenGeometry(target.screen)
 var bottom = panelRoom(target.screen)
 var foot = grid(r.height - bottom - edge)
-var coreW = 512, teleH = 352, chatH = 368
+var coreW = 512, teleH = 416, chatH = 368
 var cx = r.width - edge - colW
 target.addWidget("org.kaia.core", edge, edge, coreW, foot - edge)
 target.addWidget("org.kaia.telemetry", cx, edge, colW, teleH)

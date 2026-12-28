@@ -1,20 +1,25 @@
 #!/usr/bin/env python3
-"""What the KAIA widgets on the right monitor show, as one line of JSON.
+"""What the KAIA widgets show, as one line of JSON.
 
     kaia-sysinfo top [N]    the N (14) busiest processes over the last second
     kaia-sysinfo systems    Kaia's services, failed units, her security controls
     kaia-sysinfo weather    the weather at her window, from her own cache
+    kaia-sysinfo cluster    the four Raspberry Pis: heat, load, memory, power
 
-Read-only: it runs nothing but systemctl's status queries.
+Read-only: it runs nothing but systemctl's status queries, and on the Pis one
+command that reads /proc and /sys.
 """
 from __future__ import annotations
 
 import json
 import os
+import socket
+import struct
 import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 KAIACORD = Path(os.environ.get("KAIACORD", Path.home() / "github/Kaiacord"))
@@ -147,9 +152,120 @@ def weather() -> dict:
         return {"at": time.time()}
 
 
+# ── the Raspberry Pis (~/Downloads/raspberry_pi_cluster.md) ──────────────────
+
+NODES = ("node1", "node2", "node3", "node4")
+#: The desktop's own port to their switch, and the address its dnsmasq answers on.
+PI_PORT, PI_GATEWAY = "eno1", "10.0.0.1"
+PI_USER = os.environ.get("KAIA_PI_USER", "ekco")
+PI_READ = ("head -1 /proc/stat; cat /proc/loadavg /proc/uptime /sys/class/thermal/thermal_zone0/temp; "
+           "grep -E '^Mem(Total|Available):' /proc/meminfo; vcgencmd get_throttled")
+RUNTIME = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp"))
+
+
+def _address(node: str) -> str | None:
+    """The address a board was given, asked by name of the dnsmasq that gave it."""
+    ask = (struct.pack(">HHHHHH", 1, 0x100, 1, 0, 0, 0) + bytes([len(node)]) + node.encode() + b"\0"
+           + struct.pack(">HH", 1, 1))
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.settimeout(0.6)
+            s.sendto(ask, (PI_GATEWAY, 53))
+            got = s.recv(512)
+    except OSError:
+        return None
+    return socket.inet_ntoa(got[-4:]) if len(got) > len(ask) and got[6:8] == b"\0\1" else None
+
+
+def _answers(addr: str) -> bool:
+    try:
+        socket.create_connection((addr, 22), timeout=1.5).close()
+        return True
+    except OSError:
+        return False
+
+
+def pi_reading(text: str, before: list | None = None) -> dict:
+    """PI_READ's output as numbers. `before` is the last [busy, total] ticks: the load is what
+    was used since then."""
+    out: dict = {}
+    mem = {}
+    for line in text.splitlines():
+        w = line.split()
+        if line.startswith("cpu "):
+            t = [int(x) for x in w[1:9]]
+            now = [sum(t) - t[3] - t[4], sum(t)]                   # idle and iowait are not work
+            out["ticks"] = now
+            if before and now[1] > before[1]:
+                out["cpu"] = round(100 * (now[0] - before[0]) / (now[1] - before[1]), 1)
+        elif line.startswith("Mem"):
+            mem[w[0].rstrip(":")] = int(w[1])
+        elif line.startswith("throttled="):
+            out["throttled"] = int(line.split("=")[1], 16)
+        elif len(w) == 5 and "/" in w[3]:
+            out["load"] = float(w[0])
+        elif len(w) == 2:
+            out["up"] = float(w[0])
+        elif len(w) == 1 and w[0].isdigit():
+            out["temp"] = round(int(w[0]) / 1000, 1)
+    if mem.get("MemTotal"):
+        out["mem"] = round(100 * (1 - mem.get("MemAvailable", 0) / mem["MemTotal"]), 1)
+    return out
+
+
+def _node(name: str, last: dict) -> dict:
+    """One board: up (with its readings), locked (it answers, but this login has no key yet),
+    lost (it had an address and is silent) or off."""
+    addr = _address(name)
+    if not addr:
+        return {"name": name, "state": "off"}
+    row = {"name": name, "addr": addr}
+    # One connection is kept between calls, so a reading costs the board next to nothing.
+    ssh = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=3", "-o", "StrictHostKeyChecking=accept-new",
+           "-o", f"HostKeyAlias={name}", "-o", "ControlMaster=auto", "-o", f"ControlPath={RUNTIME}/kaia-pi-%C",
+           "-o", "ControlPersist=60", "-o", "ServerAliveInterval=3", "-o", "ServerAliveCountMax=2",
+           f"{PI_USER}@{addr}", PI_READ]
+    try:
+        # The kept connection holds stderr open: a pipe there would wait for it to end.
+        got = subprocess.run(ssh, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             text=True, timeout=7).stdout
+    except (OSError, subprocess.SubprocessError):
+        got = ""
+    reading = pi_reading(got, last.get("ticks"))
+    if "ticks" not in reading:
+        return row | {"state": "locked" if _answers(addr) else "lost"}
+    return row | {"state": "up"} | reading
+
+
+def cluster() -> dict:
+    memo = RUNTIME / "kaia-pi.json"
+    try:
+        last = json.loads(memo.read_text())
+    except (OSError, ValueError):
+        last = {}
+    try:
+        link = Path(f"/sys/class/net/{PI_PORT}/carrier").read_text().strip() == "1"
+    except OSError:
+        link = False
+    if link:
+        with ThreadPoolExecutor(len(NODES)) as pool:
+            nodes = list(pool.map(lambda n: _node(n, last.get(n) or {}), NODES))
+    else:
+        nodes = [{"name": n, "state": "off"} for n in NODES]
+    try:
+        new = memo.with_suffix(".new")
+        new.write_text(json.dumps({n["name"]: {"ticks": n["ticks"]} for n in nodes if "ticks" in n}))
+        new.replace(memo)
+    except OSError:
+        pass
+    for n in nodes:
+        n.pop("ticks", None)
+    return {"link": link, "nodes": nodes, "at": time.time()}
+
+
 if __name__ == "__main__":
     what = sys.argv[1] if len(sys.argv) > 1 else ""
-    fn = {"top": top, "systems": systems, "weather": weather}.get(what)
+    fn = {"top": top, "systems": systems, "weather": weather, "cluster": cluster}.get(what)
     if fn is None:
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(2)

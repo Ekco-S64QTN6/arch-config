@@ -42,16 +42,16 @@ The KDE Plasma desktop in Kaia's colours, in place of the four-terminal grid
 
 | Was | Now |
 |:--|:--|
-| btop | **KAIA // TELEMETRY** widget: CPU, GPU, RAM and VRAM with 90 s sparklines, every thread, network and disk I/O history, swap, disk use, load, uptime (ksystemstats) |
+| btop | **KAIA // TELEMETRY** widget: CPU, GPU, RAM and VRAM with 90 s sparklines, every thread, network and disk I/O history, swap, disk use, load, uptime (ksystemstats), and the four Raspberry Pis |
 | the bot in a terminal, curses dashboard | Kaia runs as `kaiacord.service`; **KAIA // CORE** shows her status, models, mood, needs, last thought, latest art, with restart/stop buttons; **KAIA // CHATTER** is her live log |
 | cava in a terminal | `kaia-cava`: bars along the bottom of the main monitor, over every window, taking no clicks |
 | spare shell | the drop-down terminal: **Meta+Return** (`kaia-drop`: a kitty window it shows and hides, under other windows like any other). It and every new kitty window open between the left monitor's two widget columns, level with their tops |
 | irssi in a terminal | **KAIA // IRC** on the right monitor: irssi in a borderless kitty set into the desktop |
 
 On the left monitor, **NOW PLAYING** (any media player, with controls; click or drag its progress line to seek) sits
-between TELEMETRY and CHATTER. The two columns mirror each other: CORE's codec
-and TELEMETRY share their top and bottom edges, STATE and NOW PLAYING start
-level, ART and CHATTER end level, all 16 px from the screen's edges. Her
+between TELEMETRY and CHATTER. The two columns start and end level, 16 px from
+the screen's edges. CHATTER's place is also the stream camera's, so room for
+anything new comes out of NOW PLAYING. Her
 status and uptime are in STATE's title bar; her four needs read full when they are
 met, and the one she is lowest on is marked ▸.
 Terminals and Dolphin open in the gap between the columns (x 544–1328, y
@@ -79,6 +79,14 @@ Configure → Look.
 The left monitor's widgets read KAIA // OPS (`kaia-ops.service`,
 127.0.0.1:47433), TELEMETRY reads ksystemstats; the right monitor's run
 `kaia-sysinfo` (read-only: /proc, systemctl's status, her weather cache).
+
+**The Raspberry Pis** are the last row of TELEMETRY: heat, load, memory and the
+last quarter of an hour of each, every 10 s (`kaia-sysinfo cluster`). A board is
+found by its name, whatever address it was given, and read over SSH with the
+login's own key: nothing is installed on it. **online** with no numbers means
+the key has not been unlocked since the last boot (use SSH once); **no answer**,
+it had an address and has gone quiet; **LOW POWER** and **SLOWED DOWN** are what
+the board says of itself.
 
 ## Install
 
@@ -394,7 +402,7 @@ overlay/       kaia-cava.py, cava.conf, overlay.conf
 systemd/       kaiacord, kaia-ops, kaia-cava, kaia-irc, kaia-gpu-watch, kaia-webcam-watch, kaia-intro, kaia-maze user services
 bin/kaia-bot   start/stop/restart without ever running two
 bin/kaia-irc   irssi in the right monitor's IRC frame
-bin/kaia-sysinfo  top / systems / weather, as JSON, for the right monitor's widgets
+bin/kaia-sysinfo  top / systems / weather / cluster, as JSON, for the widgets
 bin/kaia-drop  Meta+Return: show or hide the drop-down kitty
 bin/kaia-ops-window  ⌁ OPS: KAIA // OPS in its own window, or forward if open
 bin/kaia-gpu-watch  redraw the desktop after the GPU runs out of video memory

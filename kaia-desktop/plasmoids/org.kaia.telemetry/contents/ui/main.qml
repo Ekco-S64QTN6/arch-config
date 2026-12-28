@@ -12,8 +12,8 @@ PlasmoidItem {
         // Right-click → Configure → Look: this widget's own glass (-1: the view's default).
         Binding { target: view; property: "glass"; value: Plasmoid.configuration.glass / 100; when: Plasmoid.configuration.glass >= 0 }
         Layout.minimumWidth: 420
-        Layout.minimumHeight: 288
+        Layout.minimumHeight: 352
         Layout.preferredWidth: 560
-        Layout.preferredHeight: 336
+        Layout.preferredHeight: 416
     }
 }
