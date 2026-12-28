@@ -1,9 +1,11 @@
 #!/bin/bash
-# drive-backup [--dry-run]: the third copy of what cannot be made again, on Google Drive (rclone remote "gdrive").
+# drive-backup [--dry-run | login]: the third copy of what cannot be made again, on Google Drive (rclone remote "gdrive").
 #   Kaia's Knowledge Folder   her knowledge_base, mirrored; others can read it, so nothing private goes in,
 #                             and no folder or file whose name starts with _ or . (what she does not read herself)
 #   Backups/                  private: all of her knowledge_base, her memory, reports, voice model and dataset, the After Hours project
 #   Pictures, Documents       added to, never removed from
+# login: connects the Google account with your own key, the client_secret_….json that Google's console lets you download
+# (rclone's shared key is being retired and turns new sign-ins away), then makes the first backup.
 # What is replaced or removed on Drive goes to Drive's trash for 30 days. Passwords, tokens and cookies are never sent.
 set -uo pipefail
 R="${DRIVE_REMOTE:-gdrive:}"; RC="${RCLONE:-rclone}"; H="$HOME"; K="$H/github/Kaiacord"; A="$H/github/KaiaAfterHours"
@@ -16,6 +18,17 @@ step(){ local n="$1"; shift; if "$RC" "$@" "${FLAGS[@]}" >"$W/out" 2>&1; then sa
 pack(){ local out="$1"; shift; tar --warning=no-file-changed -I 'zstd -T2 -9' -cf "$W/pack/$out" "$@"; local rc=$?; [ $rc -le 1 ] && zstd -tq "$W/pack/$out" && return 0; bad=1; rm -f "$W/pack/$out"; say "FAILED  packing $out"; }
 
 command -v "$RC" >/dev/null || { say "FAILED  rclone is not installed"; exit 1; }
+if [ "${1:-}" = login ]; then
+  key="$H/.config/rclone/google-key.json"; mkdir -p "${key%/*}"
+  new=$(ls -t "$H"/Downloads/client_secret_*.json 2>/dev/null | head -1); [ -n "$new" ] && mv "$new" "$key" && chmod 600 "$key"
+  [ -s "$key" ] || { echo "No client_secret_….json in Downloads yet: press \"Download JSON\" when Google shows the new key, then run this again."; exit 1; }
+  mapfile -t id < <(python3 -I -c 'import json,sys; k=json.load(open(sys.argv[1]))["installed"]; print(k["client_id"]); print(k["client_secret"])' "$key" 2>/dev/null)
+  [ ${#id[@]} = 2 ] || { echo "That key is not of the type \"Desktop app\". Make a new one of that type, download it, and run this again."; rm -f "$key"; exit 1; }
+  echo "Your browser opens now. Google warns that it hasn't verified the app: it is your own. Press Advanced, then go on."
+  "$RC" config create gdrive drive scope=drive "client_id=${id[0]}" "client_secret=${id[1]}" >/dev/null || { echo "The sign-in did not finish; run this again."; exit 1; }
+  "$RC" lsd "$R" >/dev/null 2>"$W/why" || { echo "Google still says no:"; tail -2 "$W/why" | cut -c1-300; exit 1; }
+  echo "Connected. The first backup starts now."
+fi
 "$RC" lsd "$R" >/dev/null 2>&1 || { say "FAILED  cannot reach Google Drive (rclone config reconnect gdrive:)"; exit 1; }
 
 # An empty folder here must never empty the copy there. The first mirror replaces an old copy; later ones remove little.
