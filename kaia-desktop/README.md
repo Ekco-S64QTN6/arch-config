@@ -329,7 +329,7 @@ it uses about a quarter of one core, niced. mpv shows the frames, told not to ho
 awake itself.
 
 `kaia-maze.service` starts a screensaver after 10 idle minutes (`kaia-maze --watch`,
-`maze/watch.py`): the aquarium (below), or whichever `KAIA_SAVER` names. Plasma on Wayland won't say how long the desktop has been
+`maze/watch.py`): the aquarium, KAIA@home (both below) and the maze take turns, or `KAIA_SAVER` names one. Plasma on Wayland won't say how long the desktop has been
 idle (`GetSessionIdleTime` is "not supported on this platform"), so a small
 helper, `maze/kaia-idle.c`, asks KWin through the ext-idle-notify protocol,
 which says both when the desktop goes idle and when someone comes back. Any
@@ -354,7 +354,7 @@ python3 maze/maze.py --bench 300                  # how long a frame takes here
 KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
 KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
 systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner;
-                                                  # Environment=KAIA_SAVER=athome, maze, or turns for all three
+                                                  # Environment=KAIA_SAVER=aquarium, athome or maze keeps to one
 journalctl --user -u kaia-maze                    # when it started and stopped, and why it didn't
 ./install.sh maze                                 # build the helper; the KWin rules; the service
 ```
@@ -366,7 +366,7 @@ sky and the city, `maze.py` draws as it starts.
 
 ## The aquarium
 
-**KAIA // AQUARIUM** is the screensaver that runs: her planted tank in ASCII, one tank
+**KAIA // AQUARIUM** is the first of the three: her planted tank in ASCII, one tank
 across both monitors. It is its own project, `~/github/KaiaAquarium`, with its own
 README; `bin/kaia-aquarium` runs it. Here it opens in a kitty window with its own
 config (cells of 10x20 pixels, so a monitor is exactly 192 by 54), class
