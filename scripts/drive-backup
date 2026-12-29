@@ -62,8 +62,8 @@ pack kaia-knowledge.tar.zst -C "$K" --exclude=knowledge_base/.test knowledge_bas
 pack kaia-memory.tar.zst -C "$K" --exclude=memory/rag_storage --exclude='memory/records/*/*' --exclude=memory/x_cookies.json --exclude='*token*.json' --exclude='*.lock' memory config/kaia.yaml
 pack kaia-reports.tar.zst -C "$K" --exclude=docs/reports/reference/sound-of-vinyl-2026-12-25 docs/reports
 pack kaia-dataset.tar.zst -C "$K" finetune/dataset
-pack after-hours.tar.zst -C "$H/github" --exclude=__pycache__ --exclude=KaiaAfterHours/shows/kc --exclude=KaiaAfterHours/shows/crate --exclude=KaiaAfterHours/shows/out/'*.wav' --exclude=KaiaAfterHours/voice/final/'*.flac' --exclude=KaiaAfterHours/voice/{uvc,hf,cb,st2} \
-  --exclude=KaiaAfterHours/art/{klein,env,mask.onnx} --exclude=KaiaAfterHours/sing/{new,env,models,stems,out,sung} KaiaAfterHours
+pack after-hours.tar.zst -C "$H/github" --exclude=__pycache__ --exclude='KaiaAfterHours/shows/kc/memory/records/*/*' --exclude=KaiaAfterHours/shows/crate/{discogs,masters.xml.gz} --exclude=KaiaAfterHours/shows/out/'*.wav' --exclude=KaiaAfterHours/voice/final/'*.flac' --exclude=KaiaAfterHours/voice/{uvc,hf,cb,vid,st2} \
+  --exclude=KaiaAfterHours/art/{klein,env,mask.onnx} --exclude=KaiaAfterHours/sing/{env,models,stems,out,sung} --exclude=KaiaAfterHours/sing/new/{aenv,applio,w,data} KaiaAfterHours
 ls "$W"/pack/*.zst >/dev/null 2>&1 && step "memory, reports, dataset, After Hours ($(du -sh "$W/pack" | cut -f1))" copy "$W/pack" "${R}Backups"
 L="$K/finetune/output/kaia_lora_serving_r10"; [ -d "$L" ] && step "voice model" copy "$L" "${R}Backups/kaia_lora_serving_r10" --exclude "checkpoint-*/**"
 step "pictures" copy "$H/Pictures" "${R}Pictures" --exclude "/backup_generated/**"
