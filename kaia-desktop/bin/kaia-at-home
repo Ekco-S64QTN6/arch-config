@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# KAIA@home: the search for a signal in the noise (its own project, ~/github/KaiaAtHome).
+#
+#   kaia-at-home            in a window; any key ends it
+#   kaia-at-home --play     over both monitors, as the screensaver
+#   kaia-at-home --log      what has been found so far, with hints for the rest
+#
+# KAIA_SAVER=athome in kaia-maze.service makes it the one that starts when the desktop
+# is left idle. ./install.sh maze sets that up.
+set -euo pipefail
+exec python3 "${KAIA_AT_HOME:-$HOME/github/KaiaAtHome/kaia-at-home.py}" "$@"

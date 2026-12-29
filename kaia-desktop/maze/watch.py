@@ -2,10 +2,10 @@
 """kaia-maze --watch: start the screensaver when the desktop is left alone, and end it
 the moment someone comes back.
 
-There are two: KAIA // MAZE (maze.py) and KAIA // AQUARIUM (its own project,
-~/github/KaiaAquarium). KAIA_SAVER says which: `aquarium` (the default), `maze`, or `turns`
-to have them take turns. Without the aquarium, or if it fails to start, it is
-the maze.
+There are three: KAIA // MAZE (maze.py), KAIA // AQUARIUM and KAIA@home (projects of
+their own, ~/github/KaiaAquarium and ~/github/KaiaAtHome). KAIA_SAVER says which:
+`aquarium` (the default), `athome`, `maze`, or `turns` to have them take turns. If the one
+wanted isn't there, or fails to start, it is the maze.
 
 kaia-idle (kaia-idle.c, built by ./install.sh maze) asks KWin to say when nobody has
 touched anything for KAIA_MAZE_IDLE_MIN minutes, and when someone does again. KWin
@@ -17,7 +17,7 @@ holds that off on its own while a video plays. Before starting, this also asks:
 - whether one of KAIA_MAZE_NOT_DURING's units is running (default kaia-finetune:
   a training run wants the GPU, and mpv's window takes a little of it).
 
-Any key, click or Esc ends either (the maze's mpv input.conf; the aquarium reads its own
+Any key, click or Esc ends any of them (mpv's input.conf; the aquarium reads its own
 keys), and so does moving the mouse: KWin reports the desktop back from idle and it is
 stopped. If Plasma
 is set to turn the screens off when idle, it stops then too, so it doesn't
@@ -41,6 +41,7 @@ SHARE = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) 
 IDLE = SHARE / "kaia-idle"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 AQUARIUM = Path(os.environ.get("KAIA_AQUARIUM", Path.home() / "github" / "KaiaAquarium" / "kaia-aquarium.py"))
+ATHOME = Path(os.environ.get("KAIA_AT_HOME", Path.home() / "github" / "KaiaAtHome" / "kaia-at-home.py"))
 
 
 def log(msg: str):
@@ -98,12 +99,18 @@ def screen_off_after() -> float | None:
     return None
 
 
+def savers() -> dict[str, Path]:
+    """The ones that are here, in the order they take turns."""
+    every = {"aquarium": AQUARIUM, "athome": ATHOME, "maze": HERE / "maze.py"}
+    return {k: p for k, p in every.items() if p.exists()}
+
+
 def next_saver(last: str | None) -> str:
     """Which one runs now, after `last`."""
-    want = os.environ.get("KAIA_SAVER", "aquarium").strip().lower()
-    if want == "maze" or not AQUARIUM.exists() or (want == "turns" and last == "aquarium"):
-        return "maze"
-    return "aquarium"
+    want, here = os.environ.get("KAIA_SAVER", "aquarium").strip().lower(), list(savers())
+    if want == "turns":
+        return here[(here.index(last) + 1) % len(here)] if last in here else here[0]
+    return want if want in here else "maze"
 
 
 class Watch:
@@ -120,8 +127,7 @@ class Watch:
 
     def start(self, which: str | None = None):
         self.which = which or next_saver(self.which)
-        script = AQUARIUM if self.which == "aquarium" else HERE / "maze.py"
-        cmd = ["nice", "-n", "10", sys.executable, str(script), "--play"]
+        cmd = ["nice", "-n", "10", sys.executable, str(savers()[self.which]), "--play"]
         self.saver = subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL)
         self.started = time.monotonic()
         log(f"started the {self.which} (pid {self.saver.pid})")
@@ -176,7 +182,7 @@ class Watch:
                 if self.saver.poll() is not None:
                     code, self.saver = self.saver.returncode, None
                     log(f"the {self.which} ended by itself (exit {code})")
-                    if code and self.which == "aquarium" and now - self.started < 10:
+                    if code and self.which != "maze" and now - self.started < 10:
                         self.start("maze")
                     else:
                         self.ended_alone = True

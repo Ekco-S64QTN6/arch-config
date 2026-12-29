@@ -12,9 +12,10 @@ HERE = Path(__file__).resolve()
 
 
 class WhichOne(unittest.TestCase):
-    def pick(self, want, last, there=True):
+    def pick(self, want, last, there=True, athome=True):
         env = {} if want is None else {"KAIA_SAVER": want}
-        with mock.patch.dict(os.environ, env), mock.patch.object(W, "AQUARIUM", HERE if there else HERE / "nowhere"):
+        with mock.patch.dict(os.environ, env), mock.patch.object(W, "AQUARIUM", HERE if there else HERE / "nowhere"), \
+                mock.patch.object(W, "ATHOME", HERE if athome else HERE / "nowhere"):
             if want is None:
                 os.environ.pop("KAIA_SAVER", None)
             return W.next_saver(last)
@@ -23,17 +24,22 @@ class WhichOne(unittest.TestCase):
         self.assertEqual([self.pick(None, l) for l in (None, "aquarium", "maze")], ["aquarium"] * 3)
 
     def test_they_can_take_turns(self):
-        self.assertEqual([self.pick("turns", l) for l in (None, "aquarium", "maze")], ["aquarium", "maze", "aquarium"])
+        self.assertEqual([self.pick("turns", l) for l in (None, "aquarium", "athome", "maze")], ["aquarium", "athome", "maze", "aquarium"])
+        self.assertEqual([self.pick("turns", l, athome=False) for l in (None, "aquarium", "athome", "maze")],
+                         ["aquarium", "maze", "aquarium", "aquarium"])
 
     def test_one_can_be_kept_to(self):
         self.assertEqual(self.pick("maze", "maze"), "maze")
         self.assertEqual(self.pick("Aquarium", "aquarium"), "aquarium")
+        self.assertEqual(self.pick("athome", "athome"), "athome")
 
     def test_without_the_aquarium_it_is_the_maze(self):
         self.assertEqual(self.pick("aquarium", None, there=False), "maze")
+        self.assertEqual(self.pick("athome", None, athome=False), "maze")
+        self.assertEqual(self.pick("something else", None), "maze")
 
     def test_each_is_started_with_its_own_script(self):
-        for which, script in (("aquarium", str(W.AQUARIUM)), ("maze", str(W.HERE / "maze.py"))):
+        for which, script in (("aquarium", str(W.AQUARIUM)), ("athome", str(W.ATHOME)), ("maze", str(W.HERE / "maze.py"))):
             with mock.patch.object(W.subprocess, "Popen") as run, mock.patch.object(W, "log"):
                 w = W.Watch()
                 w.start(which)

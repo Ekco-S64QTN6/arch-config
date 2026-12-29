@@ -310,7 +310,7 @@ note by note.
 
 ## The maze
 
-**KAIA // MAZE** is one of the two screensavers, after the old 3D maze screensaver. A maze
+**KAIA // MAZE** is one of the three screensavers, after the old 3D maze screensaver. A maze
 is built, and the camera walks it with its right hand on the wall until it
 finds the way out, then logs out and into a new one. The walls are hers:
 circuit panels and purple brick, terminals (with this machine's kernel and
@@ -329,12 +329,12 @@ it uses about a quarter of one core, niced. mpv shows the frames, told not to ho
 awake itself.
 
 `kaia-maze.service` starts a screensaver after 10 idle minutes (`kaia-maze --watch`,
-`maze/watch.py`): the aquarium (below), or the maze if `KAIA_SAVER` says so. Plasma on Wayland won't say how long the desktop has been
+`maze/watch.py`): the aquarium (below), or whichever `KAIA_SAVER` names. Plasma on Wayland won't say how long the desktop has been
 idle (`GetSessionIdleTime` is "not supported on this platform"), so a small
 helper, `maze/kaia-idle.c`, asks KWin through the ext-idle-notify protocol,
 which says both when the desktop goes idle and when someone comes back. Any
 key, click or Esc ends it, and so does moving the mouse; the KWin rules
-`kaia-maze` and `kaia-aquarium` give it the keyboard, so the key that wakes the
+`kaia-maze`, `kaia-aquarium` and `kaia-at-home` give it the keyboard, so the key that wakes the
 desktop goes to nothing behind it. It doesn't start while
 
 - something holds the desktop awake: a playing video (KWin itself waits), a
@@ -354,7 +354,7 @@ python3 maze/maze.py --bench 300                  # how long a frame takes here
 KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
 KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
 systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner;
-                                                  # Environment=KAIA_SAVER=maze (or turns) brings the maze back
+                                                  # Environment=KAIA_SAVER=athome, maze, or turns for all three
 journalctl --user -u kaia-maze                    # when it started and stopped, and why it didn't
 ./install.sh maze                                 # build the helper; the KWin rules; the service
 ```
@@ -377,6 +377,20 @@ there, or doesn't start, the maze runs instead.
 kaia-aquarium                                     # in this terminal; ? shows the keys
 kaia-aquarium --play                              # over both monitors
 kaia-aquarium --log                               # the surprises seen so far, with hints for the rest
+```
+
+## KAIA@home
+
+The search for a signal in the noise, after the screensaver of 1999, in the desktop's
+colours: a work unit's analysis on the left monitor, the sky survey and the waterfall on
+the right, and one graph of power over frequency and time across both. It is its own
+project, `~/github/KaiaAtHome`, with its own README; `bin/kaia-at-home` runs it. mpv shows
+it, as it does the maze, under the KWin rule `kaia-at-home`.
+
+```bash
+kaia-at-home --play                               # over both monitors (any key or click ends it)
+kaia-at-home --tour --play                        # every signal in turn
+kaia-at-home --log                                # what has been found so far, with hints for the rest
 ```
 
 ## When the GPU runs out of memory

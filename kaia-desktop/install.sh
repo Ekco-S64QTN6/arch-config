@@ -322,10 +322,11 @@ install_maze() {
     rm -rf "$tmp"
     cover_rule kaia-maze kaia-maze "KAIA // MAZE: the screensaver across every monitor, above everything"
     cover_rule kaia-aquarium kaia-aquarium "KAIA // AQUARIUM: the screensaver across every monitor, above everything"
+    cover_rule kaia-at-home kaia-at-home "KAIA@home: the screensaver across every monitor, above everything"
     # They take the keyboard, so the key that wakes the desktop ends the
     # screensaver and goes to nothing behind it.
     local g
-    for g in kaia-maze kaia-aquarium; do
+    for g in kaia-maze kaia-aquarium kaia-at-home; do
         local kw=(kwriteconfig6 --file kwinrulesrc --group "$g")
         "${kw[@]}" --key acceptfocus true;      "${kw[@]}" --key acceptfocusrule 2
         "${kw[@]}" --key fsplevel 0;            "${kw[@]}" --key fsplevelrule 2
@@ -336,7 +337,7 @@ install_maze() {
     systemctl --user daemon-reload
     systemctl --user enable kaia-maze.service >/dev/null 2>&1
     systemctl --user restart kaia-maze.service
-    say "screensavers: $SHARE/maze/kaia-idle, KWin rules kaia-maze and kaia-aquarium at $COVERED, kaia-maze.service watching for idle"
+    say "screensavers: $SHARE/maze/kaia-idle, KWin rules kaia-maze, kaia-aquarium and kaia-at-home at $COVERED, kaia-maze.service watching for idle"
 }
 
 case "${1:-all}" in
