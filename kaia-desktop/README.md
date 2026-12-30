@@ -329,12 +329,12 @@ it uses about a quarter of one core, niced. mpv shows the frames, told not to ho
 awake itself.
 
 `kaia-maze.service` starts a screensaver after 10 idle minutes (`kaia-maze --watch`,
-`maze/watch.py`): the aquarium, KAIA@home (both below) and the maze take turns, or `KAIA_SAVER` names one. Plasma on Wayland won't say how long the desktop has been
+`maze/watch.py`): the aquarium, KAIA@home, the Gibson (all below) and the maze take turns, or `KAIA_SAVER` names one. Plasma on Wayland won't say how long the desktop has been
 idle (`GetSessionIdleTime` is "not supported on this platform"), so a small
 helper, `maze/kaia-idle.c`, asks KWin through the ext-idle-notify protocol,
 which says both when the desktop goes idle and when someone comes back. Any
 key, click or Esc ends it, and so does moving the mouse; the KWin rules
-`kaia-maze`, `kaia-aquarium` and `kaia-at-home` give it the keyboard, so the key that wakes the
+`kaia-maze`, `kaia-aquarium`, `kaia-at-home` and `kaia-gibson` give it the keyboard, so the key that wakes the
 desktop goes to nothing behind it. It doesn't start while
 
 - something holds the desktop awake: a playing video (KWin itself waits), a
@@ -354,7 +354,7 @@ python3 maze/maze.py --bench 300                  # how long a frame takes here
 KAIA_MAZE_LAYOUT=span kaia-maze                   # one view across both monitors, 110 degrees
 KAIA_MAZE_FOV=90 kaia-maze                        # wider (default 75, or 110 spanning)
 systemctl --user edit kaia-maze                   # Environment=KAIA_MAZE_IDLE_MIN=5 starts it sooner;
-                                                  # Environment=KAIA_SAVER=aquarium, athome or maze keeps to one
+                                                  # Environment=KAIA_SAVER=aquarium, athome, gibson or maze keeps to one
 journalctl --user -u kaia-maze                    # when it started and stopped, and why it didn't
 ./install.sh maze                                 # build the helper; the KWin rules; the service
 ```
@@ -366,7 +366,7 @@ sky and the city, `maze.py` draws as it starts.
 
 ## The aquarium
 
-**KAIA // AQUARIUM** is the first of the three: her planted tank in ASCII, one tank
+**KAIA // AQUARIUM** is the first of the four: her planted tank in ASCII, one tank
 across both monitors. It is its own project, `~/github/KaiaAquarium`, with its own
 README; `bin/kaia-aquarium` runs it. Here it opens in a kitty window with its own
 config (cells of 10x20 pixels, so a monitor is exactly 192 by 54), class
@@ -391,6 +391,21 @@ it, as it does the maze, under the KWin rule `kaia-at-home`.
 kaia-at-home --play                               # over both monitors (any key or click ends it)
 kaia-at-home --tour --play                        # every signal in turn
 kaia-at-home --log                                # what has been found so far, with hints for the rest
+```
+
+## KAIA // GIBSON
+
+The flight through the City of Text from *Hackers* (1995): glass towers written over with
+Kaia's own code, on a circuit board, with the data running between them; each monitor has a
+camera of its own. It is its own project, `~/github/KaiaGibson`, with its own README;
+`bin/kaia-gibson` runs it. It is drawn by the graphics card (about a third of one frame's
+time for both monitors, and 200 MB of its memory), in a window of its own under the KWin
+rule `kaia-gibson`.
+
+```bash
+kaia-gibson --play                                # over both monitors (any key or click ends it)
+kaia-gibson --mood alert --play                   # in one light: kaia, blue or alert
+kaia-gibson --spoilers                            # what is hidden in it
 ```
 
 ## When the GPU runs out of memory

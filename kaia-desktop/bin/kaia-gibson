@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# KAIA // GIBSON: a flight through the City of Text (its own project, ~/github/KaiaGibson).
+#
+#   kaia-gibson             in a window; any key ends it
+#   kaia-gibson --play      over both monitors, as the screensaver
+#   kaia-gibson --mood X    keep to one light: kaia, blue or alert
+#
+# KAIA_SAVER=gibson in kaia-maze.service makes it the one that starts when the desktop
+# is left idle. ./install.sh maze sets that up.
+set -euo pipefail
+exec python3 "${KAIA_GIBSON:-$HOME/github/KaiaGibson/kaia-gibson.py}" "$@"

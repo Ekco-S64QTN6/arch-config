@@ -10,7 +10,7 @@
 #                           plasmashell to load them); services are left alone
 #   ./install.sh overlay    reinstall the overlay and its KWin rule, restart it
 #   ./install.sh intro      render the login intro, its KWin rule and service
-#   ./install.sh maze       the screensavers (maze and aquarium): the idle helper, KWin rules and service
+#   ./install.sh maze       the screensavers (all four): the idle helper, KWin rules and service
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -323,10 +323,11 @@ install_maze() {
     cover_rule kaia-maze kaia-maze "KAIA // MAZE: the screensaver across every monitor, above everything"
     cover_rule kaia-aquarium kaia-aquarium "KAIA // AQUARIUM: the screensaver across every monitor, above everything"
     cover_rule kaia-at-home kaia-at-home "KAIA@home: the screensaver across every monitor, above everything"
+    cover_rule kaia-gibson kaia-gibson "KAIA // GIBSON: the screensaver across every monitor, above everything"
     # They take the keyboard, so the key that wakes the desktop ends the
     # screensaver and goes to nothing behind it.
     local g
-    for g in kaia-maze kaia-aquarium kaia-at-home; do
+    for g in kaia-maze kaia-aquarium kaia-at-home kaia-gibson; do
         local kw=(kwriteconfig6 --file kwinrulesrc --group "$g")
         "${kw[@]}" --key acceptfocus true;      "${kw[@]}" --key acceptfocusrule 2
         "${kw[@]}" --key fsplevel 0;            "${kw[@]}" --key fsplevelrule 2
@@ -337,7 +338,7 @@ install_maze() {
     systemctl --user daemon-reload
     systemctl --user enable kaia-maze.service >/dev/null 2>&1
     systemctl --user restart kaia-maze.service
-    say "screensavers: $SHARE/maze/kaia-idle, KWin rules kaia-maze, kaia-aquarium and kaia-at-home at $COVERED, kaia-maze.service watching for idle"
+    say "screensavers: $SHARE/maze/kaia-idle, KWin rules kaia-maze, kaia-aquarium, kaia-at-home and kaia-gibson at $COVERED, kaia-maze.service watching for idle"
 }
 
 case "${1:-all}" in

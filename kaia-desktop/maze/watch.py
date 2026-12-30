@@ -2,10 +2,10 @@
 """kaia-maze --watch: start the screensaver when the desktop is left alone, and end it
 the moment someone comes back.
 
-There are three: KAIA // MAZE (maze.py), KAIA // AQUARIUM and KAIA@home (projects of
-their own, ~/github/KaiaAquarium and ~/github/KaiaAtHome). KAIA_SAVER says which:
-`aquarium` (the default), `athome`, `maze`, or `turns` to have them take turns. If the one
-wanted isn't there, or fails to start, it is the maze.
+There are four: KAIA // MAZE (maze.py), KAIA // AQUARIUM, KAIA@home and KAIA // GIBSON
+(projects of their own, ~/github/KaiaAquarium, KaiaAtHome and KaiaGibson). KAIA_SAVER says
+which: `aquarium` (the default), `athome`, `gibson`, `maze`, or `turns` to have them take
+turns. If the one wanted isn't there, or fails to start, it is the maze.
 
 kaia-idle (kaia-idle.c, built by ./install.sh maze) asks KWin to say when nobody has
 touched anything for KAIA_MAZE_IDLE_MIN minutes, and when someone does again. KWin
@@ -17,8 +17,8 @@ holds that off on its own while a video plays. Before starting, this also asks:
 - whether one of KAIA_MAZE_NOT_DURING's units is running (default kaia-finetune:
   a training run wants the GPU, and mpv's window takes a little of it).
 
-Any key, click or Esc ends any of them (mpv's input.conf; the aquarium reads its own
-keys), and so does moving the mouse: KWin reports the desktop back from idle and it is
+Any key, click or Esc ends any of them (mpv's input.conf; the aquarium and the
+Gibson read their own keys), and so does moving the mouse: KWin reports the desktop back from idle and it is
 stopped. If Plasma
 is set to turn the screens off when idle, it stops then too, so it doesn't
 draw for nobody.
@@ -42,6 +42,7 @@ IDLE = SHARE / "kaia-idle"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
 AQUARIUM = Path(os.environ.get("KAIA_AQUARIUM", Path.home() / "github" / "KaiaAquarium" / "kaia-aquarium.py"))
 ATHOME = Path(os.environ.get("KAIA_AT_HOME", Path.home() / "github" / "KaiaAtHome" / "kaia-at-home.py"))
+GIBSON = Path(os.environ.get("KAIA_GIBSON", Path.home() / "github" / "KaiaGibson" / "kaia-gibson.py"))
 
 
 def log(msg: str):
@@ -101,7 +102,7 @@ def screen_off_after() -> float | None:
 
 def savers() -> dict[str, Path]:
     """The ones that are here, in the order they take turns."""
-    every = {"aquarium": AQUARIUM, "athome": ATHOME, "maze": HERE / "maze.py"}
+    every = {"aquarium": AQUARIUM, "athome": ATHOME, "gibson": GIBSON, "maze": HERE / "maze.py"}
     return {k: p for k, p in every.items() if p.exists()}
 
 
