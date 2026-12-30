@@ -152,7 +152,7 @@ def weather() -> dict:
         return {"at": time.time()}
 
 
-# ── the Raspberry Pis (~/Downloads/raspberry_pi_cluster.md) ──────────────────
+# ── the Raspberry Pis (~/github/pi-cluster) ──────────────────────────────────
 
 NODES = ("node1", "node2", "node3", "node4")
 #: What Kaia named them. A board without a name here goes by its own.
