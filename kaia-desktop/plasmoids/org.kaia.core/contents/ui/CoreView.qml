@@ -250,6 +250,7 @@ Item {
                         ctx.fillRect(0, 0, width, height)
                         ctx.drawImage(shot.url, 0, 0)
                         var px = ctx.getImageData(0, 0, width, height).data
+                        unloadImage(shot.url)      // a canvas keeps every picture it was given, and each look has a new name
                         for (var i = 0; i < px.length; i += 4) top = Math.max(top, px[i], px[i + 1], px[i + 2])
                         if (top >= 24) {
                             if (black || !told) console.info("KAIA // CORE: she shows on the desktop, brightness", top)
